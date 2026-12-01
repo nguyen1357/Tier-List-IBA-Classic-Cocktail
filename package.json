@@ -1,0 +1,16 @@
+{
+  "name": "tierlist-cocktail-iba",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tier list 102 cocktail chính thức của IBA. Chạy localhost hoặc deploy lên Cloudflare Pages (D1)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node scripts/build-seed.mjs",
+    "fetch-iba": "node scripts/fetch-iba.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

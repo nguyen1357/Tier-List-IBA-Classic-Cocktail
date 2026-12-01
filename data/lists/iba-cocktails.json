@@ -1,0 +1,15 @@
+{
+  "id": "iba-cocktails",
+  "eyebrow": "TIER LIST COCKTAIL",
+  "title": "IBA OFFICIAL COCKTAILS",
+  "description": "102 LY COCKTAIL CHÍNH THỨC CỦA HIỆP HỘI BARTENDER QUỐC TẾ (IBA), CHIA THÀNH 3 DÒNG: THE UNFORGETTABLES, CONTEMPORARY CLASSICS VÀ NEW ERA. XẾP HẠNG THEO KHẨU VỊ RIÊNG CỦA NGƯỜI UỐNG.",
+  "palette": "bar",
+  "tiers": [
+    { "id": "can-ly", "name": "CẠN LY", "sub": "Ngon tới giọt cuối, gọi thêm ly nữa", "color": "#b8324a", "text": "#ffffff" },
+    { "id": "goi-lai", "name": "GỌI LẠI", "sub": "Lần sau ra bar chắc chắn gọi lại", "color": "#d9692e", "text": "#ffffff" },
+    { "id": "duoc-day", "name": "ĐƯỢC ĐẤY", "sub": "Uống vui, không có gì để chê", "color": "#e0a845", "text": "#2a1a0e" },
+    { "id": "tam-on", "name": "TẠM ỔN", "sub": "Uống được, nhưng không nhớ lâu", "color": "#8fa86a", "text": "#ffffff" },
+    { "id": "nhat", "name": "NHẠT", "sub": "Không hợp gu, nhường bạn uống", "color": "#6d7b86", "text": "#ffffff" }
+  ],
+  "hidden": []
+}
