@@ -51,7 +51,6 @@ const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').rep
   .toLowerCase().replace(/[^a-z0-9%]+/g, '');
 const slug = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'hang';
-const fmtTime = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const fmtDateTime = (iso) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });
 const fmtViews = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n || 0));
 
@@ -89,6 +88,7 @@ let ACTIVE_SET = new Set();
 let S = null;              // lần xếp hiện tại
 let undoStack = [];
 let rolling = false;
+let pendingAction = null;  // tier id (or 'not-tried') pressed while the draw animation was still running
 let lastTouched = null;
 let modalKey = null;
 
@@ -98,8 +98,7 @@ const nameOf = (id) => (DRINKS.get(id) || {}).name || id;
 
 function indexDrinks() {
   DRINKS = new Map(CATALOG.map((c) => [c.id, c]));
-  const hidden = new Set(LIST.hidden || []);
-  ACTIVE = sortDrinks(CATALOG.filter((c) => !hidden.has(c.id)));
+  ACTIVE = sortDrinks(CATALOG);
   ACTIVE_SET = new Set(ACTIVE.map((c) => c.id));
 }
 function sortDrinks(arr) {
@@ -216,71 +215,23 @@ function toStage(id) {
   commit({ type: 'relisten', item: id, from: from.tier || from.zone }, () => { detach(id); S.current = id; });
 }
 
-/* ---------------- drawing ---------------- */
+/* ---------------- drawing (always random) ---------------- */
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-/** Nhóm các ly theo dòng IBA hoặc theo rượu nền */
-function drinkGroups(source = playDrinks(), by = S.groupBy) {
+/** Drinks grouped by IBA category or base spirit (used by the Choose drinks dialog) */
+function drinkGroups(source = playDrinks(), by = 'category') {
   const G = GROUP_BY[by] || GROUP_BY.category;
   const groups = new Map(G.order.map((k) => [k, { key: k, name: G.name(k), sub: G.sub(k), color: G.color(k), drinks: [] }]));
   for (const c of source) { const k = G.key(c); if (groups.has(k)) groups.get(k).drinks.push(c); }
   return [...groups.values()].filter((g) => g.drinks.length);
 }
-/* Khi tắt ngẫu nhiên: thứ tự các nhóm được trộn (cố định trong một lần xếp), ly trong nhóm theo ABC */
-function groupSeqGroups() {
-  const groups = drinkGroups();
-  const keys = new Set(groups.map((g) => g.key));
-  S.groupSeq = S.groupSeq || {};
-  let seq = (S.groupSeq[S.groupBy] || []).filter((k) => keys.has(k));
-  const missing = groups.map((g) => g.key).filter((k) => !seq.includes(k));
-  for (let i = missing.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [missing[i], missing[j]] = [missing[j], missing[i]]; }
-  if (missing.length) { seq = [...seq, ...missing]; S.groupSeq[S.groupBy] = seq; }
-  const pos = new Map(seq.map((k, i) => [k, i]));
-  return groups.sort((a, b) => pos.get(a.key) - pos.get(b.key));
-}
-const groupOrderIds = () => groupSeqGroups().flatMap((g) => g.drinks.map((c) => c.id));
-function setDrawMode(mode) {
-  if (!['random', 'group'].includes(mode) || S.drawMode === mode) return;
-  S.drawMode = mode;
-  store.set('tlc:drawMode', mode);
-  log({ type: 'draw-mode', mode });
-  save();
-  renderProgress();
-  renderStage();
-  toast(mode === 'group' ? `Shuffle off: drawing in order by ${GROUP_BY[S.groupBy].lower}` : 'Shuffle on', 'ok');
-}
-function setGroupBy(by) {
-  if (!GROUP_BY[by] || S.groupBy === by) return;
-  S.groupBy = by;
-  store.set('tlc:groupBy', by);
-  log({ type: 'group-by', by });
-  save();
-  renderStage();
-}
-/** Ly tiếp theo: theo nhóm (nếu tắt ngẫu nhiên, ly “để sau” xuống cuối) -> ngẫu nhiên */
-function nextPick(pool) {
-  if (S.drawMode !== 'group') return { pick: null, anim: pool };
-  const c = new Set(pool);
-  const deferred = new Set(S.deferred);
-  const order = [...groupOrderIds().filter((id) => c.has(id) && !deferred.has(id)), ...S.deferred.filter((id) => c.has(id))];
-  return { pick: order[0] || pool[0], anim: null };
-}
-
 function updateDrawButton() {
   const b = $('#draw-btn');
-  if (!b || !S) return;
-  const group = S.drawMode === 'group';
-  b.textContent = group ? 'Next drink' : 'Draw a drink';
-  b.title = group ? 'Next drink (Space)' : 'Draw a random drink (Space)';
-  b.classList.toggle('waiting', !!S.current);
-  const sh = $('#shuffle-btn');
-  sh.classList.toggle('on', !group);
-  sh.setAttribute('aria-pressed', String(!group));
-  sh.title = !group ? 'Shuffle: on (S)' : `Shuffle: off, drawing by ${GROUP_BY[S.groupBy].lower} (S)`;
+  if (b && S) b.classList.toggle('waiting', !!S.current);
 }
 async function draw(skip = false) {
   if (rolling) return;
   if (S.current && !skip) {
-    toast('Rank this drink first', 'warn');
+    toast('Rank this drink first: click a tier', 'warn');
     const st = $('#tiers');
     st.classList.remove('nudge'); void st.offsetWidth; st.classList.add('nudge');
     return;
@@ -289,20 +240,20 @@ async function draw(skip = false) {
   const prev = S.current;
   if (!pool.length) return toast(skip ? 'No other drinks left' : 'No drinks left to draw', 'warn');
   hidePop();
-  if (skip && prev) S.deferred = [...S.deferred.filter((x) => x !== prev), prev]; // “Để sau”
-  const { pick, anim } = nextPick(pool);
-  const chosen = pick || anim[Math.floor(Math.random() * anim.length)];
+  const chosen = pool[Math.floor(Math.random() * pool.length)];
   rolling = true;
-  try { await rollAnimation(chosen, anim); } finally { rolling = false; }
+  pendingAction = null;
+  try { await rollAnimation(chosen, pool); } finally { rolling = false; }
   land(chosen, skip, prev);
+  const act = pendingAction;
+  pendingAction = null;
+  if (act && S.current === chosen) place(chosen, act);
 }
 function land(pick, skip, prev) {
   if (!inPlay(pick)) return draw(skip);
-  S.deferred = S.deferred.filter((x) => x !== pick);
   commit(skip ? { type: 'skip-draw', item: pick, skipped: prev } : { type: 'draw', item: pick }, () => { S.current = pick; });
 }
-/** anim = danh sách để quay ngẫu nhiên; null = theo nhóm (hiện nhanh ly tiếp theo) */
-async function rollAnimation(pick, anim) {
+async function rollAnimation(pick, pool) {
   const st = $('#stage');
   st.className = 'stage rolling';
   document.body.classList.remove('placing');
@@ -310,16 +261,15 @@ async function rollAnimation(pick, anim) {
   const img = h('img', { alt: '', draggable: 'false' });
   st.replaceChildren(h('div', { class: 'rolling-wrap' },
     h('div', { class: 'glass-frame shaking' }, img),
-    h('div', { style: 'min-width:0' }, h('div', { class: 'roll-kicker' }, anim ? 'SHAKING…' : 'NEXT UP'), title)));
+    h('div', { style: 'min-width:0' }, h('div', { class: 'roll-kicker' }, 'SHAKING…'), title)));
   const show = (id) => { const c = drink(id); title.textContent = c.name; img.src = c.image; };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const delays = !anim || reduce ? [] : [50, 50, 55, 60, 65, 75, 85, 100, 120, 145, 180, 230];
-  for (const d of delays) {
-    show(anim.length > 1 ? anim[Math.floor(Math.random() * anim.length)] : pick);
+  for (const d of reduce ? [] : [50, 50, 55, 60, 65, 75, 85, 100, 120, 145, 180, 230]) {
+    show(pool.length > 1 ? pool[Math.floor(Math.random() * pool.length)] : pick);
     await sleep(d);
   }
   show(pick);
-  await sleep(reduce ? 0 : anim ? 200 : 320);
+  await sleep(reduce ? 0 : 200);
 }
 
 /* ---------------- persistence ---------------- */
@@ -362,11 +312,7 @@ function blankSession(n) {
     tiers: Object.fromEntries(LIST.tiers.map((t) => [t.id, []])),
     removed: [],
     current: null,
-    drawMode: store.get('tlc:drawMode') === 'group' ? 'group' : 'random',
-    groupBy: store.get('tlc:groupBy') === 'spirit' ? 'spirit' : 'category',
     excluded: [],
-    deferred: [],
-    groupSeq: {},
     events: [],
   };
 }
@@ -392,10 +338,7 @@ function normalizeSession(s) {
   for (const k of Object.keys(s.tiers)) if (!tierById(k)) delete s.tiers[k];
   s.removed = (s.removed || []).filter(keep);
   if (s.current && (!ACTIVE_SET.has(s.current) || ex.has(s.current) || seen.has(s.current))) s.current = null;
-  s.drawMode = s.drawMode === 'group' ? 'group' : 'random';
-  s.groupBy = s.groupBy === 'spirit' ? 'spirit' : 'category';
-  s.deferred = [...new Set((s.deferred || []).filter((id) => ACTIVE_SET.has(id)))];
-  s.groupSeq = s.groupSeq && typeof s.groupSeq === 'object' && !Array.isArray(s.groupSeq) ? s.groupSeq : {};
+  for (const k of ['drawMode', 'groupBy', 'deferred', 'groupSeq']) delete s[k]; // old in-order drawing, now always random
   s.events = s.events || [];
   return s;
 }
@@ -453,7 +396,7 @@ function chip(id, kind = '') {
   const full = cardView() === 'full' && kind !== 'removed';
   const cls = ['chip', kind, full ? 'full' : '', id === lastTouched ? 'flash' : ''].filter(Boolean).join(' ');
   return h('div', {
-    class: cls, draggable: 'true', dataset: { id, pop: id }, tabindex: '0',
+    class: cls, draggable: 'true', dataset: { id, pop: id, popClick: '1' }, tabindex: '0',
     'aria-label': `${c.name}, ${c.base}, ${CATS[c.category].name}`,
   },
   thumb(c),
@@ -495,8 +438,8 @@ function renderPicker() {
   document.body.classList.toggle('placing', placing);
   const extra = $('#draw-extra');
   extra.replaceChildren(...(placing ? [
-    h('button', { type: 'button', class: 'link-btn', dataset: { act: 'skip' }, title: 'Put this drink back for later and draw another (Shift + N)' }, 'Later'),
-    h('button', { type: 'button', class: 'link-btn', dataset: { act: 'remove' }, title: 'Never tried it / skip (X)' }, 'Not tried'),
+    h('button', { type: 'button', class: 'link-btn', dataset: { act: 'skip' }, title: 'Put this drink back and draw another' }, 'Later'),
+    h('button', { type: 'button', class: 'link-btn', dataset: { act: 'remove' }, title: 'Never had it: set it aside' }, 'Not tried'),
   ] : []));
   const hint = $('#board-hint');
   const n = Math.min(9, LIST.tiers.length);
@@ -508,7 +451,6 @@ function renderStage() {
   updateDrawButton();
   if (!S.current) {
     st.className = 'stage empty';
-    const group = S.drawMode === 'group';
     st.replaceChildren(S.finished
       ? h('div', { class: 'done' },
         h('div', { class: 'done-title' }, 'Last call'),
@@ -517,8 +459,8 @@ function renderStage() {
       : h('div', { class: 'empty-wrap' },
         h('button', { type: 'button', class: 'draw-cta', dataset: { act: 'draw' } },
           h('span', { class: 'draw-cta-icon', 'aria-hidden': 'true', html: '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16l-8 9z"/><path d="M12 13v7"/><path d="M8 20h8"/><path d="M7.5 7h9"/></svg>' }),
-          h('span', { class: 'draw-cta-text' }, group ? 'Next drink' : 'Draw a drink'),
-          h('small', {}, group ? `in order by ${GROUP_BY[S.groupBy].lower} · or press Space` : 'or press Space')),
+          h('span', { class: 'draw-cta-text' }, 'Draw a drink'),
+          h('small', {}, 'or press Space')),
         h('button', { type: 'button', class: 'link-btn choose-link', dataset: { act: 'choose' } }, 'Pick a drink')));
     return;
   }
@@ -540,8 +482,8 @@ function renderStage() {
           spec('Origin', c.origin)),
         short)),
     h('div', { class: 'reveal-actions' },
-      h('button', { type: 'button', class: 'pill-btn info-btn', id: 'info-btn', dataset: { pop: c.id, popDelay: '60', popClick: '1' }, title: 'Hover for the IBA recipe and the story (key I)' }, 'More'),
-      h('a', { class: 'pill-btn ghost', href: c.iba.url, target: '_blank', rel: 'noopener', draggable: 'false', title: 'Open on IBA (O)' }, 'IBA ↗'),
+      h('button', { type: 'button', class: 'pill-btn info-btn', id: 'info-btn', dataset: { pop: c.id, popDelay: '60', popClick: '1' }, title: 'Recipe and story (hover or click)' }, 'More'),
+      h('a', { class: 'pill-btn ghost', href: c.iba.url, target: '_blank', rel: 'noopener', draggable: 'false', title: 'Open on iba-world.com' }, 'IBA ↗'),
       c.iba.video ? h('a', { class: 'pill-btn ghost', href: c.iba.video, target: '_blank', rel: 'noopener', draggable: 'false', title: 'IBA video tutorial' }, 'Video') : null)));
   watchScrollFade(short);
 }
@@ -750,21 +692,26 @@ function insertBefore(zone, x, y) {
   }
   return null;
 }
+function endDrag() {
+  dragId = null;
+  marker.remove();
+  $$('.dragging').forEach((x) => x.classList.remove('dragging'));
+  $$('.drop-hover').forEach((x) => x.classList.remove('drop-hover'));
+}
 document.addEventListener('dragstart', (e) => {
   const el = e.target.closest && e.target.closest('[draggable="true"][data-id]');
   if (!el || rolling) return;
   hidePop();
   dragId = el.dataset.id;
+  // the dragged element is often re-rendered on drop, so its dragend never reaches document: listen on it directly
+  el.addEventListener('dragend', endDrag, { once: true });
   e.dataTransfer.setData('text/plain', dragId);
   e.dataTransfer.effectAllowed = 'move';
   requestAnimationFrame(() => el.classList.add('dragging'));
 });
-document.addEventListener('dragend', () => {
-  dragId = null;
-  marker.remove();
-  $$('.dragging').forEach((x) => x.classList.remove('dragging'));
-  $$('.drop-hover').forEach((x) => x.classList.remove('drop-hover'));
-});
+document.addEventListener('dragend', endDrag);
+// safety net: no pointer events fire during a native drag, so any pointer movement means the drag is over
+document.addEventListener('pointermove', (e) => { if (dragId && e.buttons === 0) endDrag(); });
 document.addEventListener('dragover', (e) => {
   if (!dragId) return;
   const zone = dropZoneAt(e.target);
@@ -785,10 +732,11 @@ document.addEventListener('drop', (e) => {
   e.preventDefault();
   const id = dragId;
   marker.remove();
+  const chipsBefore = zone.classList.contains('tier-cards') ? zoneChips(zone) : [];
+  const before = zone.classList.contains('tier-cards') ? insertBefore(zone, e.clientX, e.clientY) : null;
+  endDrag();
   if (zone.classList.contains('tier-cards')) {
-    const chips = zoneChips(zone);
-    const b = insertBefore(zone, e.clientX, e.clientY);
-    place(id, zone.dataset.tier, b ? chips.indexOf(b) : chips.length);
+    place(id, zone.dataset.tier, before ? chipsBefore.indexOf(before) : chipsBefore.length);
   } else if (zone.classList.contains('removed-zone')) {
     if (locate(id).zone !== 'removed') removeDrink(id);
   } else if (zone.id === 'stage') {
@@ -815,7 +763,12 @@ document.addEventListener('dblclick', (e) => {
 const dlg = $('#modal');
 function openModal(title, body, { wide = false, onKey = null, onClose = null } = {}) {
   hidePop();
-  if (dlg.open) dlg.close();
+  if (dlg.open) { // switching dialogs: finish the old one now (its close event arrives later and must not touch the new one)
+    const prev = dlg._onClose;
+    dlg._onClose = null;
+    dlg.close();
+    if (prev) prev();
+  }
   $('#modal-title').textContent = title;
   $('#modal-body').replaceChildren(body);
   dlg.classList.toggle('wide', wide);
@@ -825,6 +778,7 @@ function openModal(title, body, { wide = false, onKey = null, onClose = null } =
 }
 function closeModal() { if (dlg.open) dlg.close(); }
 dlg.addEventListener('close', () => {
+  if (dlg.open) return; // a newer dialog is already showing
   hidePop();
   const f = dlg._onClose;
   dlg._onClose = null;
@@ -866,129 +820,19 @@ function askLogin() {
   return loginPromise;
 }
 
-/* ---------- Vote ---------- */
-function openVote() {
-  if (!S.current) return toast('Draw a drink first', 'warn');
-  const id = S.current;
-  const c = drink(id);
-  const counts = LIST.tiers.map(() => 0);
-  let dur = Number(store.get('tlc:voteDur')) || 30;
-  let left = dur;
-  let timer = null;
-  const body = h('div', { class: 'vote' });
-  const stop = () => { clearInterval(timer); timer = null; };
-  const start = () => {
-    if (timer) return;
-    if (left <= 0) left = dur;
-    timer = setInterval(() => { left--; if (left <= 0) { left = 0; stop(); toast('Time is up! Press Enter to settle it', 'ok'); } paint(); }, 1000);
-  };
-  const winner = () => { const mx = Math.max(...counts); return mx > 0 ? counts.indexOf(mx) : -1; };
-  const bump = (i, d) => { counts[i] = Math.max(0, counts[i] + d); paint(); };
-  const apply = () => {
-    const w = winner();
-    if (w < 0) return toast('No votes yet', 'warn');
-    log({ type: 'vote', item: id, counts: [...counts], tier: LIST.tiers[w].id });
-    closeModal();
-    if (S.current === id) place(id, LIST.tiers[w].id);
-  };
-  function paint() {
-    const mx = Math.max(1, ...counts);
-    const w = winner();
-    const mm = String(Math.floor(left / 60)).padStart(2, '0');
-    const ss = String(left % 60).padStart(2, '0');
-    body.replaceChildren(
-      h('div', { class: 'vote-head' }, thumb(c, 'vote-thumb'), h('div', {}, h('div', { class: 'vote-song' }, c.name), h('div', { class: 'muted' }, `${c.base} · ${CATS[c.category].name}`))),
-      h('div', { class: `vote-timer${timer && left <= 5 ? ' urgent' : ''}` }, `${mm}:${ss}`),
-      h('div', { class: 'vote-cols', style: `--n:${LIST.tiers.length}` }, LIST.tiers.map((t, i) =>
-        h('button', {
-          type: 'button',
-          class: `vote-col${w === i ? ' win' : ''}`,
-          style: `--c:${t.color};--t:${t.text}`,
-          onclick: () => bump(i, 1),
-          oncontextmenu: (e) => { e.preventDefault(); bump(i, -1); },
-        },
-        h('div', { class: 'vote-bar-wrap' }, h('div', { class: 'vote-bar', style: `height:${(counts[i] / mx) * 100}%` })),
-        h('div', { class: 'vote-count' }, counts[i]),
-        h('div', { class: 'vote-name' }, `${i + 1} · ${t.name}`)))),
-      h('div', { class: 'vote-actions' },
-        h('div', { class: 'row' },
-          [15, 30, 60].map((s) => h('button', {
-            type: 'button', class: `btn sm${dur === s ? ' primary' : ''}`,
-            onclick: () => { dur = s; store.set('tlc:voteDur', String(s)); stop(); left = s; paint(); },
-          }, `${s}s`)),
-          h('button', { type: 'button', class: 'btn sm', onclick: () => { timer ? stop() : start(); paint(); } }, timer ? 'Pause' : 'Start timer'),
-          h('button', { type: 'button', class: 'btn sm', onclick: () => { stop(); left = dur; counts.fill(0); paint(); } }, 'Reset')),
-        h('button', { type: 'button', class: 'btn primary', onclick: apply }, w >= 0 ? `Settle → ${LIST.tiers[w].name} (Enter)` : 'Settle (Enter)')),
-      h('p', { class: 'muted' }, `Click a column (or keys 1–${Math.min(9, LIST.tiers.length)}) to add a vote, right-click to remove one. Space starts / pauses the timer, Enter settles it.`),
-    );
-  }
-  openModal('Table vote', body, {
-    onKey: (e) => {
-      const dm = /^(Digit|Numpad)(\d)$/.exec(e.code);
-      if (dm) { const i = Number(dm[2]) - 1; if (i >= 0 && i < counts.length) { e.preventDefault(); bump(i, e.shiftKey ? -1 : 1); } return; }
-      if (e.code === 'Space') { e.preventDefault(); timer ? stop() : start(); paint(); }
-      if (e.key === 'Enter') { e.preventDefault(); apply(); }
-    },
-    onClose: stop,
-  });
-  paint();
-}
-
-/* ---------- Luật ---------- */
-function openRules() {
-  const steps = [
-    ['1', 'Press Draw a drink and the bartender shakes one up.'],
-    ['2', 'Hover any drink (no click needed) for the IBA recipe and its story.'],
-    ['3', 'Click a tier row on the board (or press its number) to rank it.'],
-  ];
-  const tips = [
-    'Hovering any drink on the board opens its full details. On a phone, tap More.',
-    'Never had it? Press “Not tried” (key X) to set it aside.',
-    'Turn shuffle off to draw in order by IBA category or base spirit (switch in the Bar menu).',
-    'Bar menu: untick a category, a base spirit or single drinks to leave them out of this session.',
-    'Compact / Full on the board switches the card style; Full shows a short description.',
-    'Drag cards to move or reorder them. Right-click a card to put it back on the bar.',
-    'Click the title or a tier name to edit it.',
-  ];
-  const keys = [
-    ['Space', 'Draw · open / close details'], ['N', 'Draw (Shift + N: later)'], [`1 – ${Math.min(9, LIST.tiers.length)}`, 'Rank into tier'], ['X', 'Not tried'], ['Z', 'Undo'],
-    ['I', 'Drink details'], ['O', 'Open on IBA'], ['S', 'Shuffle on / off'], ['L', 'Pick a drink'], ['F', 'Bar menu (filters)'], ['V', 'Card style'], ['T', 'Vote'], ['M', 'Menu'],
-  ];
-  openModal('How it works', h('div', { class: 'rules' },
-    h('ol', { class: 'steps' }, steps.map(([icon, text]) => h('li', {}, h('span', { class: 'step-icon' }, icon), text))),
-    h('h3', {}, 'Tiers'),
-    h('dl', {}, LIST.tiers.map((t, i) => [
-      h('dt', {}, h('span', { class: 'tag', style: `--c:${t.color};--t:${t.text}` }, `${i + 1} · ${t.name}`)),
-      h('dd', {}, t.sub)])),
-    h('h3', {}, 'The 3 IBA categories'),
-    h('dl', {}, CAT_ORDER.map((k) => [
-      h('dt', {}, h('span', { class: 'cat-badge', style: `--cc:${CATS[k].color}` }, CATS[k].name)),
-      h('dd', {}, `${CATS[k].about} · ${CATALOG.filter((c) => c.category === k).length} drinks`)])),
-    h('h3', {}, 'Tips'),
-    h('ul', { class: 'tips' }, tips.map((t) => h('li', {}, t))),
-    h('h3', {}, 'Shortcuts'),
-    h('div', { class: 'keys' }, keys.map(([k, d]) => h('div', { class: 'key' }, h('kbd', {}, k), h('span', {}, d)))),
-    h('p', { class: 'muted', style: 'margin-top:16px' }, 'Photos, recipes, methods and garnishes are taken verbatim from iba-world.com. Descriptions, base spirits and stories were written for this site.')));
-}
-
 /* ---------- Menu ---------- */
 function openMenu() {
-  const item = (title, desc, fn, cls = '') => h('button', { type: 'button', class: `menu-item ${cls}`, onclick: fn }, h('b', {}, title), h('span', {}, desc));
+  const item = (title, desc, fn) => h('button', { type: 'button', class: 'menu-item', onclick: fn }, h('b', {}, title), h('span', {}, desc));
   openModal('Menu', h('div', { class: 'menu-grid' },
-    item('New session', 'Start over from scratch', () => {
-      if (confirm('Start a new session? The current one stays saved.')) { closeModal(); newSession(); }
+    item('New ranking', 'Start over; this one stays saved', () => {
+      if (confirm('Start a new ranking? The current one stays saved in History.')) { closeModal(); newSession(); }
     }),
-    item('History', 'Reopen earlier sessions', openHistory),
-    item('Bar menu', `Filter by category, base spirit · ${playDrinks().length}/${ACTIVE.length} drinks`, openBarMenu),
-    item('Pick a drink', 'Put any drink on the bar now', openChooser),
-    item('Manage drinks', 'Remove or restore drinks in the list', openManage),
-    item('Log', `${S.events.length} actions`, openLog),
-    item('Title & tiers', 'Names, colours, add or remove tiers', () => openLabelEditor()),
-    item('Rename session', S.name, renameSession),
-    item(`Card style: ${cardView() === 'full' ? 'Full' : 'Compact'}`, 'Click to switch (key V)', () => { setCardView(cardView() === 'full' ? 'compact' : 'full'); closeModal(); }),
-    item('Download results', '.md file', () => exportSession(S.id)),
-    item('Back up', '.json file', exportJSON),
-    item('Restore from file', 'Import a .json file', importSessions),
+    item('History', 'Reopen an earlier ranking', openHistory),
+    item('Choose drinks', `${playDrinks().length} of ${ACTIVE.length} drinks in play`, openBarMenu),
+    item('Title & tiers', 'Names and colours', () => openLabelEditor()),
+    item('Download results', 'Markdown file', () => exportSession(S.id)),
+    item('Back up', 'Save to a .json file', exportJSON),
+    item('Restore', 'Load a .json back-up', importSessions),
   ));
 }
 /* ---------- Sửa tiêu đề & các hạng ---------- */
@@ -1373,39 +1217,6 @@ async function openHistory() {
           }, 'Delete') : null))))))));
 }
 
-function describeEvent(e) {
-  const c = e.item ? nameOf(e.item) : '';
-  const tn = (id) => (tierById(id) || {}).name || id;
-  switch (e.type) {
-    case 'start': return 'Session started';
-    case 'draw': return `Drew ${c}`;
-    case 'skip-draw': return `Saved “${nameOf(e.skipped)}” for later, drew ${c}`;
-    case 'place': return `${c} → ${tn(e.tier)}`;
-    case 'move': return `Moved ${c}: ${tn(e.from)} → ${tn(e.tier)}`;
-    case 'reorder': return `Reordered ${c} in ${tn(e.tier)}`;
-    case 'remove': return `Not tried: ${c}`;
-    case 'restore': return `${c} back in the queue`;
-    case 'relisten': return `${c} back on the bar`;
-    case 'vote': return `Vote on ${c}: ${(e.counts || []).map((n, i) => `${LIST.tiers[i] ? LIST.tiers[i].name : i + 1} ${n}`).join(' · ')}`;
-    case 'undo': return 'Undo';
-    case 'rename': return `Renamed to “${e.name}”`;
-    case 'draw-mode': return e.mode === 'group' ? 'Drawing in order by group' : 'Shuffle on';
-    case 'group-by': return `Grouped by ${e.by === 'spirit' ? 'base spirit' : 'IBA category'}`;
-    case 'pick': return `Picked ${c}`;
-    case 'filter': return `Bar menu: ${e.count} drink${e.count > 1 ? 's' : ''} ${e.on ? 'on' : 'off'}`;
-    case 'delete-item': return `Removed from the list: ${e.title || c}`;
-    case 'restore-item': return `Restored to the list: ${c}`;
-    case 'edit-labels': return 'Edited title / tiers';
-    case 'finish': return 'Everything ranked';
-    default: return `${e.type} ${c}`;
-  }
-}
-function openLog() {
-  openModal(`Log — ${S.name}`, h('div', {},
-    h('p', { class: 'muted' }, `${S.events.length} actions`),
-    h('ul', { class: 'log-list' }, [...S.events].reverse().map((e) => h('li', {}, h('time', {}, fmtTime(e.t)), h('span', {}, describeEvent(e)))))), { wide: true });
-}
-
 /* ---------- Quầy bar: tick / bỏ tick dòng, rượu nền, từng ly trong lượt này ---------- */
 function statusTagEl(id) {
   if (!inPlay(id)) return h('span', { class: 'tag off' }, 'Off');
@@ -1458,13 +1269,12 @@ function openBarMenu() {
       c.checked = !ex.has(x.id);
       c.addEventListener('change', () => { setInPlay([x.id], c.checked); paint(); });
       return h('label', { class: `song-row${ex.has(x.id) ? ' off' : ''}`, dataset: { pop: x.id } }, c, thumb(x, 'row-thumb'),
-        h('span', { class: 'song-name' }, h('b', {}, x.name), h('small', {}, S.groupBy === 'spirit' ? CATS[x.category].name : x.base)), statusTagEl(x.id));
+        h('span', { class: 'song-name' }, h('b', {}, x.name), h('small', {}, x.base)), statusTagEl(x.id));
     })) : null;
     return h('div', { class: `grp${onN ? '' : ' off'}` }, head, rows);
   }
   function quickRow(ex) {
-    const other = S.groupBy === 'spirit' ? 'category' : 'spirit';
-    const G = GROUP_BY[other];
+    const G = GROUP_BY.spirit;
     return h('div', { class: 'quick-row' },
       h('span', { class: 'quick-label' }, `Quick filter by ${G.lower}:`),
       G.order.map((k) => {
@@ -1484,19 +1294,17 @@ function openBarMenu() {
     const on = ACTIVE.length - ex.size;
     body.replaceChildren(
       h('div', { class: 'chooser-top' },
-        h('span', { class: 'chooser-sum' }, h('b', {}, `${on}/${ACTIVE.length}`), ' drinks in this session'),
-        h('div', { class: 'seg', role: 'group', 'aria-label': 'Group by' },
-          Object.entries(GROUP_BY).map(([k, G]) => h('button', { type: 'button', class: `seg-btn${S.groupBy === k ? ' on' : ''}`, onclick: () => { setGroupBy(k); paint(); } }, `By ${G.lower}`))),
+        h('span', { class: 'chooser-sum' }, h('b', {}, `${on}/${ACTIVE.length}`), ' drinks in this ranking'),
         h('div', { class: 'row' },
           h('button', { type: 'button', class: 'btn sm', onclick: () => { setInPlay(ACTIVE.map((x) => x.id), true); paint(); } }, 'Select all'),
           h('button', { type: 'button', class: 'btn sm', onclick: () => { setInPlay(ACTIVE.map((x) => x.id), false); paint(); } }, 'Select none'))),
       quickRow(ex),
       h('div', { class: 'chooser-list' }, drinkGroups(ACTIVE).map((g) => groupEl(g, ex))),
       h('div', { class: 'chooser-foot' },
-        h('span', {}, S.drawMode === 'group' ? `Drawing in order by ${GROUP_BY[S.groupBy].lower} (groups in random order)` : 'Untick drinks to leave them out of this session'),
+        h('span', {}, 'Untick drinks to leave them out of this ranking'),
         h('button', { type: 'button', class: 'btn primary', onclick: closeModal }, 'Done')));
   }
-  openModal('Bar menu', body, { wide: true });
+  openModal('Choose drinks', body, { wide: true });
   paint();
 }
 
@@ -1507,7 +1315,6 @@ function pickDrink(id) {
   const from = locate(id);
   const prev = S.current;
   commit({ type: 'pick', item: id, replaced: prev || undefined, from: from.tier || from.zone }, () => { detach(id); S.current = id; });
-  S.deferred = S.deferred.filter((x) => x !== id);
   if (prev) toast(`“${nameOf(prev)}” went back to the queue`);
 }
 function openChooser() {
@@ -1543,114 +1350,28 @@ function openChooser() {
   setTimeout(() => q.focus(), 30);
 }
 
-/* ---------- Quản lý ly: xoá khỏi danh sách / khôi phục ---------- */
-function deleteDrink(id) {
-  const c = drink(id);
-  if (!c) return false;
-  const where = locate(id);
-  const note = where.zone === 'tier' ? ` It will be taken off ${tierById(where.tier).name}.` : '';
-  if (!confirm(`Remove “${c.name}” from the list?${note} (You can restore it later.)`)) return false;
-  LIST.hidden = [...new Set([...(LIST.hidden || []), id])];
-  indexDrinks();
-  normalizeSession(S);
-  saveList();
-  log({ type: 'delete-item', item: id, title: c.name });
-  checkFinished();
-  save();
-  render();
-  toast(`Removed “${c.name}”`, 'ok');
-  return true;
-}
-function undeleteDrink(id) {
-  LIST.hidden = (LIST.hidden || []).filter((x) => x !== id);
-  indexDrinks();
-  saveList();
-  log({ type: 'restore-item', item: id });
-  checkFinished();
-  save();
-  render();
-  toast(`“${nameOf(id)}” is back in the list`, 'ok');
-}
-function openManage() {
-  const q = h('input', { type: 'search', placeholder: 'Search drink, spirit, category…', style: 'flex:1;min-width:200px' });
-  const count = h('span', { class: 'muted' });
-  const tbody = h('tbody');
-  const hiddenBox = h('div');
-  function paint() {
-    const term = norm(q.value);
-    count.textContent = `${ACTIVE.length} of ${CATALOG.length} drinks in the list`;
-    tbody.replaceChildren(...ACTIVE.filter((c) => !term || norm(`${c.name} ${c.base} ${CATS[c.category].name}`).includes(term)).map((c) => {
-      const l = locate(c.id);
-      const t = l.zone === 'tier' ? tierById(l.tier) : null;
-      return h('tr', { class: S.current === c.id ? 'current' : '' },
-        h('td', {}, h('span', { class: 'cell-drink', dataset: { pop: c.id } }, thumb(c, 'row-thumb'), h('b', {}, c.name))),
-        h('td', {}, catBadge(c, true)),
-        h('td', {}, spiritDot(c), ' ', c.base),
-        h('td', {}, h('span', { class: 'tag', style: t ? `--c:${t.color};--t:${t.text}` : '' }, inPlay(c.id) ? statusLabel(c.id) : 'Off')),
-        h('td', {}, h('a', { class: 'pill-link', href: c.iba.url, target: '_blank', rel: 'noopener' }, 'IBA ↗')),
-        h('td', { class: 'actions-cell' },
-          l.zone === 'removed' ? h('button', { type: 'button', class: 'btn sm', onclick: () => { restoreDrink(c.id); paint(); } }, 'Back to queue') : null,
-          S.current !== c.id && inPlay(c.id) ? h('button', { type: 'button', class: 'btn sm', title: 'Put on the bar', onclick: () => { closeModal(); toStage(c.id); } }, 'On the bar') : null,
-          h('button', { type: 'button', class: 'btn sm danger', onclick: () => { if (deleteDrink(c.id)) paint(); } }, 'Remove')));
-    }));
-    const hidden = CATALOG.filter((c) => !ACTIVE_SET.has(c.id));
-    hiddenBox.replaceChildren(...(hidden.length ? [
-      h('h3', { style: 'margin-top:18px' }, `Removed from the list (${hidden.length})`),
-      h('div', { class: 'hidden-list' }, hidden.map((c) => h('span', { class: 'hidden-item' }, thumb(c, 'row-thumb'), c.name,
-        h('button', { type: 'button', class: 'btn sm', onclick: () => { undeleteDrink(c.id); paint(); } }, 'Restore')))),
-    ] : []));
-  }
-  q.addEventListener('input', paint);
-  openModal('Manage drinks', h('div', {},
-    h('div', { class: 'row', style: 'margin-bottom:10px' }, q, count),
-    h('div', { class: 'table-wrap' }, h('table', { class: 'songs-table' },
-      h('thead', {}, h('tr', {}, ['Drink', 'Category', 'Base spirit', 'Status', 'IBA', ''].map((x) => h('th', {}, x)))),
-      tbody)),
-    hiddenBox), { wide: true });
-  paint();
-}
-
 /* ---------------- keyboard & buttons ---------------- */
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && pop.classList.contains('open')) { e.preventDefault(); hidePop(); return; }
-  if (dlg.open) {
-    if (modalKey && !e.target.matches('input, textarea, select')) modalKey(e);
-    return;
-  }
-  if (e.target.matches('input, textarea, select') || e.target.isContentEditable || !S) return;
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+  if (dlg.open || !S) return;
+  if (e.target.matches('input, textarea, select') || e.target.isContentEditable) return;
+  // Ctrl/Cmd + Z: undo (physical key, so it works with any keyboard layout or input method)
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && !e.shiftKey) { e.preventDefault(); undo(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  // Space: chưa có ly -> rút ly; đang có ly -> mở / đóng khung thông tin
+  // Space: draw a drink, or open / close the details of the drink on the bar
   if (e.code === 'Space') {
     e.preventDefault();
-    if (e.repeat) return;
-    if (S.current && !e.shiftKey) togglePopForCurrent(); else draw(e.shiftKey);
+    if (!e.repeat) { if (S.current) togglePopForCurrent(); else draw(); }
     return;
   }
-  const dm = /^(Digit|Numpad)(\d)$/.exec(e.code);
+  // 1-9: rank the drink on the bar
+  const dm = /^(Digit|Numpad)([1-9])$/.exec(e.code);
   if (dm) {
+    e.preventDefault();
     const t = LIST.tiers[Number(dm[2]) - 1];
-    if (!t || rolling) return;
+    if (!t) return;
+    if (rolling) { pendingAction = t.id; return; } // pressed during the draw animation: rank as soon as it lands
     if (S.current) place(S.current, t.id);
-    else toast('Draw a drink first', 'warn');
-    return;
-  }
-  if (rolling) return;
-  switch (e.key.toLowerCase()) {
-    case 'x': removeDrink(S.current); break;
-    case 'z': undo(); break;
-    case 't': openVote(); break;
-    case 'c': openRules(); break;
-    case 'm': openMenu(); break;
-    case 'i': togglePopForCurrent(); break;
-    case 'o': if (S.current) window.open(drink(S.current).iba.url, '_blank', 'noopener'); break;
-    case 'e': e.preventDefault(); openLabelEditor(); break;
-    case 'l': e.preventDefault(); openChooser(); break;
-    case 'f': e.preventDefault(); openBarMenu(); break;
-    case 'v': setCardView(cardView() === 'full' ? 'compact' : 'full'); break;
-    case 's': setDrawMode(S.drawMode === 'group' ? 'random' : 'group'); break;
-    case 'n': draw(e.shiftKey); break;
-    default:
   }
 });
 $('.left').addEventListener('click', (e) => {
@@ -1663,14 +1384,10 @@ $('.left').addEventListener('click', (e) => {
     draw: () => draw(false),
     skip: () => draw(true),
     remove: () => removeDrink(S.current),
-    vote: openVote,
-    bar: openBarMenu,
-    rules: openRules,
     undo,
     menu: openMenu,
     export: () => exportSession(S.id),
     choose: openChooser,
-    shuffle: () => setDrawMode(S.drawMode === 'group' ? 'random' : 'group'),
   };
   if (actions[act]) actions[act]();
 });
@@ -1689,8 +1406,8 @@ $('#view-toggle').addEventListener('click', (e) => {
       fetch('/cocktails.json').then((r) => { if (!r.ok) throw new Error(`cocktails.json HTTP ${r.status}`); return r.json(); }),
     ]);
     LIST = list;
-    LIST.hidden = LIST.hidden || [];
     CATALOG = catalog.cocktails;
+    if ((LIST.hidden || []).length) { LIST.hidden = []; saveList(); } // old “removed from list” drinks come back; untick them in Choose drinks
     indexDrinks();
     renderHeader();
     const sessions = await api.get(`/api/sessions?list=${LIST.id}`).catch(() => []);

@@ -14,18 +14,13 @@ Mỗi lần xếp được lưu lại, kèm nhật ký từng thao tác.
 
 ## Mỗi ly hiển thị gì
 
-- **Trên quầy (ly vừa rút):** ảnh minh hoạ của IBA, tên ly, dòng IBA, rượu nền, năm và nơi ra đời, mô tả ngắn 1–2 dòng.
-- **Trên bảng:** thẻ có ảnh, tên ly và rượu nền. Nút **Gọn / Đầy đủ** (phím `V`) đổi sang thẻ lớn có thêm dòng IBA và mô tả ngắn.
-- **Khung thông tin mở rộng:** chỉ cần **rê chuột** (không bấm) vào một ly ở bất kỳ đâu (trên bảng, nút ⓘ trên quầy, danh sách chọn ly, Quầy bar)
-  là hiện một khung thiết kế như cửa sổ tin nhắn, gồm:
-  1. Ảnh lớn của ly.
-  2. Giới thiệu, hương vị, dòng IBA, rượu nền, năm, nơi ra đời, người tạo.
-  3. **Công thức IBA**: nguyên liệu, cách pha, trang trí, ghi chú (nguyên văn từ IBA).
-  4. **Câu chuyện đằng sau ly rượu** (tiếng Việt).
-  5. Hạng bạn đang xếp ly đó (nếu có), link trang IBA, video pha chế của IBA và lượt xem trên IBA.
+Giao diện tiếng Anh, tối giản kiểu slow bar.
 
-  Rê chuột vào trong khung để cuộn đọc tiếp; rời chuột ra là khung tự đóng. Trên điện thoại bấm nút ⓘ (khung hiện từ đáy màn hình).
-  Phím `I` hoặc `Space` mở / đóng khung của ly đang trên quầy.
+- **Trên quầy (ly vừa rút):** ảnh của IBA, tên ly, dòng IBA, rượu nền (Base), năm (Born), nơi ra đời (Origin) và mô tả ngắn.
+- **Trên bảng:** thẻ có ảnh, tên ly và rượu nền. Nút **Compact / Full** đổi sang thẻ lớn có thêm mô tả ngắn.
+- **Khung thông tin (nút More):** rê chuột **hoặc bấm** vào nút More hay bất kỳ thẻ ly nào trên bảng. Khung thiết kế như cửa sổ tin nhắn:
+  ảnh lớn, giới thiệu và hương vị, công thức IBA (nguyên văn), câu chuyện đằng sau ly rượu, hạng bạn đang xếp, link IBA, video và lượt xem.
+  Mở bằng rê chuột thì rời chuột là đóng; mở bằng bấm thì khung đứng yên, bấm lại hoặc `Esc` để đóng. Trên điện thoại khung trượt lên từ đáy.
 
 ## Chạy local
 
@@ -71,20 +66,17 @@ hoặc chạy `node scripts/sync-to-cloud.mjs https://<địa-chỉ-web> <matkha
 
 ## Cách chơi
 
-1. Bấm **🎲 Rút ly** (hoặc Space).
-2. Rê chuột vào ly để xem công thức và câu chuyện.
-3. Bấm vào một hàng trên bảng (hoặc phím số `1`–`5`, hoặc kéo thả) để xếp ly. Chưa uống ly đó bao giờ thì bấm **Chưa thử** (phím `X`). Trên điện thoại có thêm hàng nút hạng ngay dưới quầy.
+1. Bấm **Draw a drink** (hoặc `Space`). Luôn rút ngẫu nhiên.
+2. Rê chuột hoặc bấm **More** để xem công thức và câu chuyện.
+3. Bấm vào một hàng trên bảng (hàng sáng lên, ghi "Rank here") để xếp ly. Hoặc kéo thả, hoặc phím số.
+   Chưa uống ly đó bao giờ thì bấm **Not tried**; muốn rút ly khác thì bấm **Later**.
 
-- **Ngẫu nhiên (nút 🔀 bật):** rút một ly bất kỳ.
-- **Theo nhóm (nút 🔀 tắt):** rút lần lượt từng nhóm (thứ tự nhóm ngẫu nhiên, trong nhóm theo ABC). Nhóm theo **dòng IBA** hoặc **rượu nền**, đổi trong Quầy bar.
-- **Quầy bar (nút 🍸, phím `F`):** bỏ tick dòng, loại rượu nền hoặc từng ly không muốn xếp lượt này, ví dụ chỉ xếp các ly gin.
-- **Chọn ly (phím `L`, hoặc bấm đúp vào quầy):** tìm theo tên, rượu nền, cả nguyên liệu (thử gõ “chartreuse”).
-- **Vote (phím `T`):** cả bàn bấm phiếu cho từng hạng, có đồng hồ đếm ngược.
-- Kéo thẻ trên bảng để đổi hạng, chuột phải vào thẻ để đưa ly lên quầy xem lại, bấm vào tiêu đề hoặc tên hạng để sửa chữ.
-- **Menu → Quản lý ly:** xoá ly khỏi danh sách (khôi phục lại được).
+Thanh dưới quầy chỉ có 3 nút: **Draw a drink**, **Undo**, **Menu**.
+Menu gồm: New ranking · History · Choose drinks (bỏ tick dòng, rượu nền hoặc từng ly không muốn xếp) · Title & tiers · Download results · Back up · Restore.
+Bấm vào tiêu đề, tên hạng hoặc tên lần xếp để sửa chữ. Ô để trống thì không hiện gì.
 
-Phím tắt: `Space` rút ly / mở thông tin · `N` rút ly (`Shift+N` để sau) · `1`–`9` xếp hạng · `X` chưa thử · `Z` hoàn tác · `I` thông tin · `O` mở trang IBA ·
-`S` bật/tắt ngẫu nhiên · `L` chọn ly · `F` Quầy bar · `V` kiểu thẻ · `T` vote · `E` sửa hạng · `M` menu · `C` cách chơi.
+Phím tắt (chỉ những phím dễ đoán): `Space` rút ly / mở thông tin ly · `1`–`9` xếp vào hạng · `Ctrl+Z` (Mac: `Cmd+Z`) hoàn tác · `Esc` đóng.
+Phím tắt đọc theo vị trí phím, nên vẫn chạy khi đang bật bộ gõ tiếng Việt (Telex / Unikey).
 
 ## Dữ liệu
 
