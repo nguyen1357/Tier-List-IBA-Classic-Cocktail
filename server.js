@@ -43,7 +43,7 @@ function readRaw(req) {
     let size = 0;
     req.on('data', (c) => {
       size += c.length;
-      if (size > 8e6) { reject(new Error('Body quá lớn')); req.destroy(); } else chunks.push(c);
+      if (size > 8e6) { reject(new Error('Body too large')); req.destroy(); } else chunks.push(c);
     });
     req.on('end', () => resolve(Buffer.concat(chunks)));
     req.on('error', reject);
@@ -93,5 +93,5 @@ http.createServer(async (req, res) => {
     if (!res.headersSent) { res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ error: e.message })); }
   }
 }).listen(PORT, HOST, () => {
-  console.log(`\n  🍸 Tier List Cocktail IBA đang chạy: http://localhost:${PORT}\n  Dữ liệu & log lưu trong: ${path.join(ROOT, 'data')}${process.env.APP_PASSWORD ? '\n  🔒 Đã bật mật khẩu' : ''}\n  (Ctrl+C để tắt)\n`);
+  console.log(`\n  Tier List Cocktail IBA running at http://localhost:${PORT}\n  Data & logs: ${path.join(ROOT, 'data')}${process.env.APP_PASSWORD ? '\n  Password protection on' : ''}\n  (Ctrl+C to stop)\n`);
 });

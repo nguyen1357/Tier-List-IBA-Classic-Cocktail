@@ -9,7 +9,7 @@ import { d1Store } from '../../lib/store-d1.js';
 export async function onRequest({ request, env }) {
   if (!env.DB) {
     return new Response(JSON.stringify({
-      error: 'Chưa gắn D1 database. Vào Cloudflare → Pages project → Settings → Bindings → thêm D1 database với Variable name = DB, rồi deploy lại.',
+      error: 'No D1 database bound. In Cloudflare: Pages project → Settings → Bindings → add a D1 database with variable name DB, then redeploy.',
     }), { status: 500, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
   }
   return handleApi(request, d1Store(env.DB), { password: env.APP_PASSWORD || '' });

@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tier List Cocktail IBA</title>
-  <meta name="description" content="Xếp tier list 102 cocktail chính thức của IBA: The Unforgettables, Contemporary Classics và New Era.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍸</text></svg>">
+  <meta name="description" content="Rank the 102 official IBA cocktails: The Unforgettables, Contemporary Classics and New Era.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230d0c0b'/><path d='M8 9h16l-8 9z M16 18v6 M12 24h8' fill='none' stroke='%23b39062' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'/></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&family=Playfair+Display:ital,wght@0,700;0,800;0,900;1,700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -16,33 +16,32 @@
     <aside class="left">
       <section class="panel title-card">
         <div class="title-top">
-          <div class="eyebrow" id="eyebrow" data-edit="eyebrow" title="Bấm để sửa">TIER LIST COCKTAIL</div>
+          <div class="eyebrow" id="eyebrow" data-edit="eyebrow" title="Click to edit">TIER LIST COCKTAIL</div>
           <span id="save-state" class="save-state"></span>
         </div>
-        <h1 id="title" data-edit="title" title="Bấm để sửa">IBA OFFICIAL COCKTAILS</h1>
-        <p class="desc" id="desc" data-edit="description" title="Bấm để sửa"></p>
+        <h1 id="title" data-edit="title" title="Click to edit">IBA OFFICIAL COCKTAILS</h1>
+        <p class="desc" id="desc" data-edit="description" title="Click to edit"></p>
         <div class="progress"><div class="bar" id="bar"></div></div>
         <div class="title-meta">
           <span class="progress-text" id="progress-text"></span>
-          <button class="link-btn" id="session-name" title="Đổi tên lần xếp"></button>
+          <button class="link-btn" id="session-name" title="Rename this session"></button>
         </div>
       </section>
 
       <section class="panel draw-card">
         <header class="draw-head">
-          <span class="eyebrow">Ly trên quầy</span>
-          <span id="remaining" class="remaining"></span>
+          <span class="eyebrow">On the bar</span>
+          <span class="head-right"><span id="draw-extra" class="draw-extra"></span><span id="remaining" class="remaining"></span></span>
         </header>
         <div id="stage" class="stage empty"></div>
-        <div id="picker" class="picker" hidden></div>
         <nav class="controls">
-          <button class="ctl primary" id="draw-btn" data-act="draw" title="Rút ly (Space)">🎲 Rút ly</button>
-          <button class="ctl icon" data-act="undo" title="Hoàn tác (Z)" aria-label="Hoàn tác">↶</button>
-          <button class="ctl icon" data-act="vote" title="Cả bàn cùng vote (T)" aria-label="Vote">⏱</button>
-          <button class="ctl icon toggle" id="shuffle-btn" data-act="shuffle" title="Ngẫu nhiên (S)" aria-label="Ngẫu nhiên" aria-pressed="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg></button>
-          <button class="ctl icon" data-act="bar" title="Quầy bar: lọc theo dòng IBA, rượu nền (F)" aria-label="Quầy bar">🍸</button>
-          <button class="ctl icon" data-act="rules" title="Cách chơi (C)" aria-label="Cách chơi">?</button>
-          <button class="ctl icon" data-act="menu" title="Menu (M)" aria-label="Menu">⋯</button>
+          <button class="ctl primary" id="draw-btn" data-act="draw" title="Draw a drink (Space)">Draw a drink</button>
+          <button class="ctl icon" data-act="undo" title="Undo (Z)" aria-label="Undo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+          <button class="ctl icon" data-act="vote" title="Table vote (T)" aria-label="Vote"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M10 2h4"/></svg></button>
+          <button class="ctl icon toggle" id="shuffle-btn" data-act="shuffle" title="Shuffle (S)" aria-label="Shuffle" aria-pressed="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg></button>
+          <button class="ctl icon" data-act="bar" title="Bar menu: filter by IBA category or base spirit (F)" aria-label="Bar menu"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16l-8 9z"/><path d="M12 13v7"/><path d="M8 20h8"/></svg></button>
+          <button class="ctl icon" data-act="rules" title="How it works (C)" aria-label="How it works"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6"/><path d="M12 17h.01"/></svg></button>
+          <button class="ctl icon" data-act="menu" title="Menu (M)" aria-label="Menu"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/></svg></button>
         </nav>
       </section>
     </aside>
@@ -50,26 +49,26 @@
     <main class="panel board">
       <div class="board-bar">
         <span id="board-count" class="board-count"></span>
-        <span class="board-hint">Rê chuột vào một ly để xem công thức & câu chuyện</span>
-        <div class="seg" id="view-toggle" role="group" aria-label="Kiểu thẻ (V)" title="Kiểu thẻ (phím V)">
-          <button type="button" class="seg-btn" data-view="compact">Gọn</button>
-          <button type="button" class="seg-btn" data-view="full">Đầy đủ</button>
+        <span class="board-hint" id="board-hint">Hover a drink for its recipe &amp; story</span>
+        <div class="seg" id="view-toggle" role="group" aria-label="Card style (V)" title="Card style (key V)">
+          <button type="button" class="seg-btn" data-view="compact">Compact</button>
+          <button type="button" class="seg-btn" data-view="full">Full</button>
         </div>
       </div>
       <div id="tiers" class="tiers"></div>
       <div id="removed" class="removed-zone"></div>
-      <p class="credit">Ảnh & công thức: <a href="https://iba-world.com/cocktails/all-cocktails/" target="_blank" rel="noopener">International Bartenders Association</a></p>
+      <p class="credit">Photos &amp; recipes: <a href="https://iba-world.com/cocktails/all-cocktails/" target="_blank" rel="noopener">International Bartenders Association</a></p>
     </main>
   </div>
 
   <dialog id="modal">
     <form method="dialog" class="modal-head">
       <h2 id="modal-title"></h2>
-      <button class="x" aria-label="Đóng">✕</button>
+      <button class="x" aria-label="Close">✕</button>
     </form>
     <div id="modal-body" class="modal-body"></div>
   </dialog>
-  <div id="pop" class="pop" role="dialog" aria-label="Thông tin ly cocktail"></div>
+  <div id="pop" class="pop" role="dialog" aria-label="Cocktail details"></div>
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="/app.js"></script>

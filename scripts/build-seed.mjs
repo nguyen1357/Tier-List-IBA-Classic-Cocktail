@@ -34,7 +34,7 @@ export const SEED_CATALOG = ${JSON.stringify(brief)};
   };
   write(path.join('lib', 'seed-data.js'), seed);
   write(path.join('public', 'cocktails.json'), catalog);
-  if (!quiet) console.log(`seed-data.js: ${Object.keys(lists).length} list · cocktails.json: ${cocktails.length} ly`);
+  if (!quiet) console.log(`seed-data.js: ${Object.keys(lists).length} list · cocktails.json: ${cocktails.length} drinks`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) buildSeed();

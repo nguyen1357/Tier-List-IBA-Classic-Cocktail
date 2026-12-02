@@ -51,15 +51,15 @@ const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').rep
   .toLowerCase().replace(/[^a-z0-9%]+/g, '');
 const slug = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'hang';
-const fmtTime = (iso) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-const fmtDateTime = (iso) => new Date(iso).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
-const fmtViews = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} triệu` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n || 0));
+const fmtTime = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const fmtDateTime = (iso) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });
+const fmtViews = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n || 0));
 
 /* ---------------- danh mục: dòng IBA & rượu nền ---------------- */
 const CATS = {
-  unforgettables: { name: 'The Unforgettables', short: 'Unforgettables', vi: 'Những ly bất hủ', color: '#d9a54f' },
-  contemporary: { name: 'Contemporary Classics', short: 'Contemporary', vi: 'Kinh điển đương đại', color: '#d9785a' },
-  'new-era': { name: 'New Era', short: 'New Era', vi: 'Thời đại mới', color: '#4fb3a9' },
+  unforgettables: { name: 'The Unforgettables', short: 'Unforgettables', about: 'The timeless classics', color: '#d9a54f' },
+  contemporary: { name: 'Contemporary Classics', short: 'Contemporary', about: 'Modern-day classics', color: '#d9785a' },
+  'new-era': { name: 'New Era', short: 'New Era', about: 'The new generation', color: '#4fb3a9' },
 };
 const CAT_ORDER = Object.keys(CATS);
 const SPIRITS = {
@@ -70,14 +70,14 @@ const SPIRITS = {
   whisky: { label: 'Whisky', color: '#c98634' },
   brandy: { label: 'Brandy · Cognac · Pisco', color: '#c0624a' },
   agave: { label: 'Tequila · Mezcal', color: '#83bd6f' },
-  wine: { label: 'Vang · Vang sủi', color: '#dc7398' },
-  liqueur: { label: 'Amaro · Rượu mùi', color: '#e0584a' },
-  mix: { label: 'Pha trộn', color: '#a594d8' },
+  wine: { label: 'Wine · Sparkling', color: '#dc7398' },
+  liqueur: { label: 'Amaro · Liqueur', color: '#e0584a' },
+  mix: { label: 'Mixed', color: '#a594d8' },
 };
 const SPIRIT_ORDER = Object.keys(SPIRITS);
 const GROUP_BY = {
-  category: { label: 'Dòng IBA', lower: 'dòng IBA', key: (c) => c.category, order: CAT_ORDER, name: (k) => CATS[k].name, sub: (k) => CATS[k].vi, color: (k) => CATS[k].color },
-  spirit: { label: 'Rượu nền', lower: 'rượu nền', key: (c) => c.spirit, order: SPIRIT_ORDER, name: (k) => SPIRITS[k].label, sub: () => '', color: (k) => SPIRITS[k].color },
+  category: { label: 'IBA category', lower: 'IBA category', key: (c) => c.category, order: CAT_ORDER, name: (k) => CATS[k].name, sub: (k) => CATS[k].about, color: (k) => CATS[k].color },
+  spirit: { label: 'Base spirit', lower: 'base spirit', key: (c) => c.spirit, order: SPIRIT_ORDER, name: (k) => SPIRITS[k].label, sub: () => '', color: (k) => SPIRITS[k].color },
 };
 
 /* ---------------- state ---------------- */
@@ -139,9 +139,9 @@ function detach(id) {
 function statusLabel(id) {
   const l = locate(id);
   if (l.zone === 'tier') return tierById(l.tier).name;
-  if (l.zone === 'removed') return 'Chưa thử';
-  if (l.zone === 'current') return 'Trên quầy';
-  return 'Chưa xếp';
+  if (l.zone === 'removed') return 'Not tried';
+  if (l.zone === 'current') return 'On the bar';
+  return 'Unranked';
 }
 
 /* ---------------- mutations + undo + log ---------------- */
@@ -165,19 +165,19 @@ function checkFinished() {
   if (done && !S.finished) {
     S.finished = true;
     log({ type: 'finish' });
-    setTimeout(() => toast(`🎉 Xếp xong cả ${N} ly!`, 'ok'), 300);
+    setTimeout(() => toast(`All ${N} drinks ranked`, 'ok'), 300);
   } else if (!done) S.finished = false;
 }
 function undo() {
   const prev = undoStack.pop();
-  if (!prev) return toast('Không còn gì để hoàn tác');
+  if (!prev) return toast('Nothing left to undo');
   Object.assign(S, JSON.parse(prev));
   normalizeSession(S);
   log({ type: 'undo' });
   hidePop();
   save();
   render();
-  toast('↶ Đã hoàn tác');
+  toast('↶ Undone');
 }
 
 function place(id, tierId, index = null) {
@@ -200,11 +200,11 @@ function place(id, tierId, index = null) {
   }
 }
 function removeDrink(id) {
-  if (!id) return toast('Chưa có ly nào trên quầy', 'warn');
+  if (!id) return toast('No drink on the bar yet', 'warn');
   const from = locate(id);
   if (from.zone === 'current') hidePop();
   commit({ type: 'remove', item: id, from: from.tier || from.zone }, () => { detach(id); S.removed.push(id); });
-  toast(`Đã chuyển ${nameOf(id)} vào “Chưa thử”`);
+  toast(`${nameOf(id)} moved to “Not tried”`);
 }
 function restoreDrink(id) {
   commit({ type: 'restore', item: id }, () => detach(id));
@@ -246,7 +246,7 @@ function setDrawMode(mode) {
   save();
   renderProgress();
   renderStage();
-  toast(mode === 'group' ? `Tắt ngẫu nhiên: rút lần lượt theo ${GROUP_BY[S.groupBy].lower}` : 'Bật ngẫu nhiên', 'ok');
+  toast(mode === 'group' ? `Shuffle off: drawing in order by ${GROUP_BY[S.groupBy].lower}` : 'Shuffle on', 'ok');
 }
 function setGroupBy(by) {
   if (!GROUP_BY[by] || S.groupBy === by) return;
@@ -269,25 +269,25 @@ function updateDrawButton() {
   const b = $('#draw-btn');
   if (!b || !S) return;
   const group = S.drawMode === 'group';
-  b.textContent = group ? '⏭ Ly tiếp' : '🎲 Rút ly';
-  b.title = group ? 'Ly tiếp theo (Space)' : 'Rút ngẫu nhiên một ly (Space)';
+  b.textContent = group ? 'Next drink' : 'Draw a drink';
+  b.title = group ? 'Next drink (Space)' : 'Draw a random drink (Space)';
   b.classList.toggle('waiting', !!S.current);
   const sh = $('#shuffle-btn');
   sh.classList.toggle('on', !group);
   sh.setAttribute('aria-pressed', String(!group));
-  sh.title = !group ? 'Ngẫu nhiên: đang bật (S)' : `Ngẫu nhiên: đang tắt, rút theo ${GROUP_BY[S.groupBy].lower} (S)`;
+  sh.title = !group ? 'Shuffle: on (S)' : `Shuffle: off, drawing by ${GROUP_BY[S.groupBy].lower} (S)`;
 }
 async function draw(skip = false) {
   if (rolling) return;
   if (S.current && !skip) {
-    toast('Xếp ly này vào một hạng trước đã', 'warn');
-    const st = $('#picker');
+    toast('Rank this drink first', 'warn');
+    const st = $('#tiers');
     st.classList.remove('nudge'); void st.offsetWidth; st.classList.add('nudge');
     return;
   }
   const pool = pendingIds();
   const prev = S.current;
-  if (!pool.length) return toast(skip ? 'Không còn ly nào khác' : 'Hết ly để rút', 'warn');
+  if (!pool.length) return toast(skip ? 'No other drinks left' : 'No drinks left to draw', 'warn');
   hidePop();
   if (skip && prev) S.deferred = [...S.deferred.filter((x) => x !== prev), prev]; // “Để sau”
   const { pick, anim } = nextPick(pool);
@@ -305,12 +305,12 @@ function land(pick, skip, prev) {
 async function rollAnimation(pick, anim) {
   const st = $('#stage');
   st.className = 'stage rolling';
-  $('#picker').hidden = true;
+  document.body.classList.remove('placing');
   const title = h('div', { class: 'roll-title' });
   const img = h('img', { alt: '', draggable: 'false' });
   st.replaceChildren(h('div', { class: 'rolling-wrap' },
     h('div', { class: 'glass-frame shaking' }, img),
-    h('div', { style: 'min-width:0' }, h('div', { class: 'roll-kicker' }, anim ? 'BARTENDER ĐANG LẮC…' : 'LY TIẾP THEO'), title)));
+    h('div', { style: 'min-width:0' }, h('div', { class: 'roll-kicker' }, anim ? 'SHAKING…' : 'NEXT UP'), title)));
   const show = (id) => { const c = drink(id); title.textContent = c.name; img.src = c.image; };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const delays = !anim || reduce ? [] : [50, 50, 55, 60, 65, 75, 85, 100, 120, 145, 180, 230];
@@ -330,7 +330,7 @@ function save() {
   S.updatedAt = new Date().toISOString();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flush, 250);
-  renderSaveState('Đang lưu…');
+  renderSaveState('Saving…');
 }
 function flush() {
   clearTimeout(saveTimer);
@@ -339,14 +339,14 @@ function flush() {
   saving = saving
     .then(() => api.put(`/api/sessions/${payload.id}`, payload))
     .then(() => { saveError = false; renderSaveState(); })
-    .catch((e) => { saveError = true; renderSaveState(); toast(`Không lưu được: ${e.message}`, 'error'); });
+    .catch((e) => { saveError = true; renderSaveState(); toast(`Could not save: ${e.message}`, 'error'); });
   return saving;
 }
 window.addEventListener('beforeunload', () => {
   if (saveTimer && S) navigator.sendBeacon(`/api/sessions/${S.id}`, new Blob([JSON.stringify(S)], { type: 'application/json' }));
 });
 async function saveList() {
-  try { await api.put(`/api/lists/${LIST.id}`, LIST); } catch (e) { toast(`Không lưu được: ${e.message}`, 'error'); }
+  try { await api.put(`/api/lists/${LIST.id}`, LIST); } catch (e) { toast(`Could not save: ${e.message}`, 'error'); }
 }
 
 function blankSession(n) {
@@ -355,7 +355,7 @@ function blankSession(n) {
   return {
     id: `${LIST.id}-${stamp}-${Math.random().toString(36).slice(2, 6)}`,
     listId: LIST.id,
-    name: `Lần xếp #${n}`,
+    name: `Session #${n}`,
     createdAt: now.toISOString(),
     updatedAt: now.toISOString(),
     finished: false,
@@ -380,7 +380,7 @@ async function newSession() {
   store.set(`tlc:last:${LIST.id}`, S.id);
   await flush();
   render();
-  toast(`Bắt đầu ${S.name}`, 'ok');
+  toast(`Started ${S.name}`, 'ok');
 }
 function normalizeSession(s) {
   s.tiers = s.tiers || {};
@@ -428,14 +428,14 @@ function renderProgress() {
   const placed = placedSet().size;
   const removed = S.removed.length;
   $('#bar').style.width = `${N ? (placed / N) * 100 : 0}%`;
-  $('#progress-text').textContent = `Đã xếp ${placed}/${N} ly${removed ? ` · chưa thử ${removed}` : ''}${off ? ` · tắt ${off} ly` : ''}`;
-  $('#remaining').textContent = `Còn ${N - placed - removed}/${N}`;
-  $('#session-name').textContent = `${S.name} · ${fmtDateTime(S.createdAt)}${S.finished ? ' · ✅ xong' : ''}`;
+  $('#progress-text').textContent = `${placed} / ${N} ranked${removed ? ` · ${removed} not tried` : ''}${off ? ` · ${off} off` : ''}`;
+  $('#remaining').textContent = `${N - placed - removed} left`;
+  $('#session-name').textContent = `${S.name} · ${fmtDateTime(S.createdAt)}${S.finished ? ' · done' : ''}`;
 }
 function renderSaveState(text) {
   const el = $('#save-state');
   el.classList.toggle('err', saveError && !text);
-  el.textContent = text || (saveError ? '● Chưa lưu được' : '✓ Đã lưu');
+  el.textContent = text || (saveError ? '● Not saved' : 'Saved');
 }
 
 const cardView = () => (store.get('tlc:cardView') === 'full' ? 'full' : 'compact');
@@ -467,45 +467,40 @@ function renderBoard() {
   if (inlineEditing()) return;
   const view = cardView();
   $$('#view-toggle .seg-btn').forEach((b) => b.classList.toggle('on', b.dataset.view === view));
-  $('#board-count').textContent = `${ACTIVE.length} ly · 3 dòng IBA`;
+  $('#board-count').textContent = `${ACTIVE.length} drinks · 3 IBA categories`;
   const wrap = $('#tiers');
   wrap.classList.toggle('full', view === 'full');
   wrap.replaceChildren(...LIST.tiers.map((t, i) => {
-    const zone = h('div', { class: 'tier-cards', dataset: { tier: t.id, hint: i < 9 ? `Xếp vào đây · ${i + 1}` : 'Xếp vào đây' } }, S.tiers[t.id].map((id) => chip(id)));
+    const zone = h('div', { class: 'tier-cards', dataset: { tier: t.id, hint: i < 9 ? `Rank here · ${i + 1}` : 'Rank here' } }, S.tiers[t.id].map((id) => chip(id)));
     return h('section', { class: 'tier', style: `--c:${t.color};--t:${t.text || '#fff'}` },
       h('div', { class: 'tier-label' },
         h('span', { class: 'tier-num' }, i + 1),
-        h('div', { class: 'tier-name', dataset: { edit: 'tier', tier: t.id, prop: 'name' }, title: 'Bấm để sửa tên hạng' }, t.name),
-        h('div', { class: 'tier-sub', dataset: { edit: 'tier', tier: t.id, prop: 'sub' }, title: 'Bấm để sửa mô tả hạng' }, t.sub),
-        h('button', { type: 'button', class: 'tier-color-btn', dataset: { tier: t.id }, title: 'Đổi màu hạng', 'aria-label': 'Đổi màu hạng' }, '🎨'),
+        h('div', { class: 'tier-name', dataset: { edit: 'tier', tier: t.id, prop: 'name' }, title: 'Click to rename the tier' }, t.name),
+        h('div', { class: 'tier-sub', dataset: { edit: 'tier', tier: t.id, prop: 'sub' }, title: 'Click to edit the tier description' }, t.sub),
+        h('button', { type: 'button', class: 'tier-color-btn', dataset: { tier: t.id }, title: 'Tier colour', 'aria-label': 'Tier colour' }, '🎨'),
         S.tiers[t.id].length ? h('span', { class: 'tier-count' }, S.tiers[t.id].length) : null),
       zone);
-  }), h('button', { type: 'button', class: 'add-tier', onclick: addTierQuick, title: 'Thêm một hạng mới' }, '＋ Thêm hạng'));
+  }), h('button', { type: 'button', class: 'add-tier', onclick: addTierQuick, title: 'Add a tier' }, '＋ Add tier'));
   const rz = $('#removed');
   rz.replaceChildren(
-    h('span', { class: 'label' }, `Chưa thử / bỏ qua (${S.removed.length})`),
+    h('span', { class: 'label' }, `Not tried (${S.removed.length})`),
     ...S.removed.map((id) => chip(id, 'removed')),
-    ...(S.removed.length ? [] : [h('span', {}, 'Kéo vào đây những ly bạn chưa uống bao giờ')]),
+    ...(S.removed.length ? [] : [h('span', {}, 'Drop drinks you have never tried here')]),
   );
 }
-/* Dưới quầy: một dòng gợi ý + “Để sau · Chưa thử”. Trên máy tính xếp hạng bằng cách bấm thẳng vào hàng trên bảng
-   (hoặc phím số, hoặc kéo thả); trên điện thoại bảng nằm xa nên có thêm hàng nút hạng gọn. */
+/* Không còn hàng nút hạng: xếp bằng cách bấm vào một hàng trên bảng, phím số, hoặc kéo thả.
+   “Để sau · Chưa thử” nằm trên dòng đầu của quầy; gợi ý xếp hạng hiện trên thanh của bảng. */
 function renderPicker() {
-  const p = $('#picker');
-  document.body.classList.toggle('placing', !!(S.current && !rolling));
-  if (!S.current || rolling) { p.hidden = true; p.replaceChildren(); return; }
-  p.hidden = false;
+  const placing = !!(S.current && !rolling);
+  document.body.classList.toggle('placing', placing);
+  const extra = $('#draw-extra');
+  extra.replaceChildren(...(placing ? [
+    h('button', { type: 'button', class: 'link-btn', dataset: { act: 'skip' }, title: 'Put this drink back for later and draw another (Shift + N)' }, 'Later'),
+    h('button', { type: 'button', class: 'link-btn', dataset: { act: 'remove' }, title: 'Never tried it / skip (X)' }, 'Not tried'),
+  ] : []));
+  const hint = $('#board-hint');
   const n = Math.min(9, LIST.tiers.length);
-  p.replaceChildren(
-    h('div', { class: 'picker-head' },
-      h('span', { class: 'picker-hint' }, `Bấm vào một hạng trên bảng · phím 1–${n}`),
-      h('span', { class: 'picker-more' },
-        h('button', { type: 'button', class: 'link-btn', dataset: { act: 'skip' }, title: 'Đưa ly này xuống cuối hàng và rút ly khác (Shift + N)' }, 'Để sau'),
-        h('span', { 'aria-hidden': 'true' }, ' · '),
-        h('button', { type: 'button', class: 'link-btn', dataset: { act: 'remove' }, title: 'Chưa uống ly này bao giờ / bỏ qua (X)' }, 'Chưa thử'))),
-    h('div', { class: 'picker-tiers', style: `--n:${LIST.tiers.length}` }, LIST.tiers.map((t, i) =>
-      h('button', { type: 'button', class: 'pick', style: `--c:${t.color};--t:${t.text}`, dataset: { act: 'place', tier: t.id }, title: t.sub },
-        h('span', { class: 'pick-name' }, t.name)))));
+  hint.textContent = placing ? `Click a tier to rank ${nameOf(S.current)} · keys 1–${n}` : 'Hover a drink for its recipe & story';
 }
 function renderStage() {
   const st = $('#stage');
@@ -516,38 +511,38 @@ function renderStage() {
     const group = S.drawMode === 'group';
     st.replaceChildren(S.finished
       ? h('div', { class: 'done' },
-        h('div', { class: 'done-title' }, '🥂 Cạn ly!'),
-        h('div', { class: 'done-sub' }, `Đã xếp hết ${playDrinks().length} ly`),
-        h('button', { type: 'button', class: 'btn primary', dataset: { act: 'export' } }, 'Tải kết quả'))
+        h('div', { class: 'done-title' }, 'Last call'),
+        h('div', { class: 'done-sub' }, `All ${playDrinks().length} drinks ranked`),
+        h('button', { type: 'button', class: 'btn primary', dataset: { act: 'export' } }, 'Download results'))
       : h('div', { class: 'empty-wrap' },
         h('button', { type: 'button', class: 'draw-cta', dataset: { act: 'draw' } },
-          h('span', { class: 'draw-cta-icon' }, group ? '🍸' : '🎲'),
-          h('span', { class: 'draw-cta-text' }, group ? 'Ly tiếp theo' : 'Rút một ly'),
-          h('small', {}, group ? `lần lượt theo ${GROUP_BY[S.groupBy].lower} · hoặc nhấn Space` : 'hoặc nhấn Space')),
-        h('button', { type: 'button', class: 'link-btn choose-link', dataset: { act: 'choose' } }, '☰ Chọn ly muốn xếp')));
+          h('span', { class: 'draw-cta-icon', 'aria-hidden': 'true', html: '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16l-8 9z"/><path d="M12 13v7"/><path d="M8 20h8"/><path d="M7.5 7h9"/></svg>' }),
+          h('span', { class: 'draw-cta-text' }, group ? 'Next drink' : 'Draw a drink'),
+          h('small', {}, group ? `in order by ${GROUP_BY[S.groupBy].lower} · or press Space` : 'or press Space')),
+        h('button', { type: 'button', class: 'link-btn choose-link', dataset: { act: 'choose' } }, 'Pick a drink')));
     return;
   }
   const c = drink(S.current);
   st.className = 'stage revealed';
   const spec = (label, value, cls) => (value ? h('div', { class: `spec-item ${cls || ''}` }, h('dt', {}, label), h('dd', {}, value)) : null);
-  const short = h('div', { class: 'drink-short', tabindex: '0', 'aria-label': 'Mô tả ngắn' }, h('p', {}, c.short));
+  const short = h('div', { class: 'drink-short', tabindex: '0', 'aria-label': 'Short description' }, h('p', {}, c.short));
   st.replaceChildren(h('div', { class: 'reveal', draggable: 'true', dataset: { id: c.id } },
     h('div', { class: 'reveal-main' },
-      h('div', { class: 'glass-frame' }, h('img', { src: c.image, alt: `Ly ${c.name} (ảnh: IBA)`, draggable: 'false', onerror: (e) => { if (e.target.src !== c.iba.image) e.target.src = c.iba.image; } })),
+      h('div', { class: 'glass-frame' }, h('img', { src: c.image, alt: `${c.name} (photo: IBA)`, draggable: 'false', onerror: (e) => { if (e.target.src !== c.iba.image) e.target.src = c.iba.image; } })),
       h('div', { class: 'reveal-info' },
         h('div', { class: 'reveal-head' },
           catBadge(c),
           h('div', { class: 'drink-title', title: c.name }, c.name)),
         h('div', { class: 'deco-rule', 'aria-hidden': 'true' }, h('i')),
         h('dl', { class: 'spec' },
-          spec('Rượu nền', [spiritDot(c), h('span', {}, c.base)], 'spirit'),
-          spec('Ra đời', c.year),
-          spec('Xuất xứ', c.origin)),
+          spec('Base', [spiritDot(c), h('span', {}, c.base)], 'spirit'),
+          spec('Born', c.year),
+          spec('Origin', c.origin)),
         short)),
     h('div', { class: 'reveal-actions' },
-      h('button', { type: 'button', class: 'pill-btn info-btn', id: 'info-btn', dataset: { pop: c.id, popDelay: '60', popClick: '1' }, title: 'Rê chuột vào để xem công thức IBA và câu chuyện (phím I)' }, 'ⓘ Chi tiết & câu chuyện'),
-      h('a', { class: 'pill-btn ghost', href: c.iba.url, target: '_blank', rel: 'noopener', draggable: 'false', title: 'Mở trang IBA (O)' }, 'IBA ↗'),
-      c.iba.video ? h('a', { class: 'pill-btn ghost', href: c.iba.video, target: '_blank', rel: 'noopener', draggable: 'false', title: 'Video hướng dẫn pha của IBA' }, '▶ Video') : null)));
+      h('button', { type: 'button', class: 'pill-btn info-btn', id: 'info-btn', dataset: { pop: c.id, popDelay: '60', popClick: '1' }, title: 'Hover for the IBA recipe and the story (key I)' }, 'More'),
+      h('a', { class: 'pill-btn ghost', href: c.iba.url, target: '_blank', rel: 'noopener', draggable: 'false', title: 'Open on IBA (O)' }, 'IBA ↗'),
+      c.iba.video ? h('a', { class: 'pill-btn ghost', href: c.iba.video, target: '_blank', rel: 'noopener', draggable: 'false', title: 'IBA video tutorial' }, 'Video') : null)));
   watchScrollFade(short);
 }
 /** Mô tả dài hơn chỗ trống thì cho cuộn và làm mờ mép dưới; cuộn tới cuối thì bỏ mờ */
@@ -590,30 +585,30 @@ function popContent(c) {
       h('span', { class: 'pop-who' },
         h('b', {}, c.name),
         h('small', {}, h('span', { class: 'online', style: `--cc:${CATS[c.category].color}` }), `${CATS[c.category].name} · IBA Official Cocktail`)),
-      h('button', { type: 'button', class: 'pop-x', title: 'Đóng (Esc)', 'aria-label': 'Đóng', onclick: hidePop }, '✕')),
+      h('button', { type: 'button', class: 'pop-x', title: 'Close (Esc)', 'aria-label': 'Close', onclick: hidePop }, '✕')),
     h('div', { class: 'pop-thread' },
       h('div', { class: 'msg-day' }, c.year ? `${c.year} · ${c.origin}` : c.origin),
-      msg('photo', h('img', { src: c.image, alt: `Ly ${c.name} (ảnh: IBA)` }), h('span', { class: 'photo-cap' }, 'Ảnh: iba-world.com')),
+      msg('photo', h('img', { src: c.image, alt: `${c.name} (photo: IBA)` }), h('span', { class: 'photo-cap' }, 'Photo: iba-world.com')),
       msg('', h('p', { class: 'lead' }, c.short),
         h('div', { class: 'taste' }, c.taste.split('·').map((t) => h('span', {}, t.trim()))),
         h('dl', { class: 'facts' },
-          fact('Dòng IBA', `${CATS[c.category].name} (${CATS[c.category].vi})`),
-          fact('Rượu nền', h('span', {}, spiritDot(c), ` ${c.base}`)),
-          fact('Ra đời', c.year), fact('Nơi', c.origin), fact('Người tạo', c.creator))),
+          fact('Category', `${CATS[c.category].name} · ${CATS[c.category].about}`),
+          fact('Base', h('span', {}, spiritDot(c), ` ${c.base}`)),
+          fact('Born', c.year), fact('Origin', c.origin), fact('Creator', c.creator))),
       msg('recipe',
-        h('div', { class: 'msg-title' }, '📋 Công thức IBA'),
+        h('div', { class: 'msg-title' }, 'IBA recipe'),
         h('ul', { class: 'ing' }, ing),
-        h('div', { class: 'msg-sub' }, 'Cách pha'),
+        h('div', { class: 'msg-sub' }, 'Method'),
         h('ol', { class: 'steps-iba' }, c.iba.method.map((s) => h('li', {}, s))),
-        c.iba.garnish ? [h('div', { class: 'msg-sub' }, 'Trang trí'), h('p', {}, c.iba.garnish)] : null,
-        c.iba.note ? [h('div', { class: 'msg-sub' }, 'Ghi chú của IBA'), h('p', { class: 'note' }, c.iba.note)] : null,
-        h('span', { class: 'msg-src' }, 'Nguyên văn từ iba-world.com')),
-      msg('story', h('div', { class: 'msg-title' }, '📖 Câu chuyện đằng sau ly rượu'), paragraphs),
-      tier ? msg('mine', 'Mình đang xếp ly này ở hạng ', h('span', { class: 'tag', style: `--c:${tier.color};--t:${tier.text}` }, tier.name)) : null),
+        c.iba.garnish ? [h('div', { class: 'msg-sub' }, 'Garnish'), h('p', {}, c.iba.garnish)] : null,
+        c.iba.note ? [h('div', { class: 'msg-sub' }, 'IBA note'), h('p', { class: 'note' }, c.iba.note)] : null,
+        h('span', { class: 'msg-src' }, 'Verbatim from iba-world.com')),
+      msg('story', h('div', { class: 'msg-title' }, 'The story'), paragraphs),
+      tier ? msg('mine', 'I ranked this one ', h('span', { class: 'tag', style: `--c:${tier.color};--t:${tier.text}` }, tier.name)) : null),
     h('footer', { class: 'pop-foot' },
-      h('a', { href: c.iba.url, target: '_blank', rel: 'noopener' }, 'Trang IBA ↗'),
-      c.iba.video ? h('a', { href: c.iba.video, target: '_blank', rel: 'noopener' }, '▶ Video pha chế') : null,
-      c.iba.views ? h('span', { class: 'views' }, `👁 ${fmtViews(c.iba.views)} lượt xem trên IBA`) : null),
+      h('a', { href: c.iba.url, target: '_blank', rel: 'noopener' }, 'IBA page ↗'),
+      c.iba.video ? h('a', { href: c.iba.video, target: '_blank', rel: 'noopener' }, 'Video') : null,
+      c.iba.views ? h('span', { class: 'views' }, `${fmtViews(c.iba.views)} views on IBA`) : null),
   ];
 }
 function positionPop() {
@@ -719,7 +714,7 @@ window.addEventListener('scroll', (e) => { if (pop.classList.contains('open') &&
 window.addEventListener('resize', () => { if (pop.classList.contains('open')) positionPop(); });
 function togglePopForCurrent() {
   const b = $('#info-btn');
-  if (!b) return toast('Rút một ly trước đã', 'warn');
+  if (!b) return toast('Draw a drink first', 'warn');
   if (pop.classList.contains('open') && popAnchor === b) hidePop(); else showPop(b, b.dataset.pop, { pinned: true });
 }
 
@@ -852,18 +847,18 @@ function askLogin() {
   loginPromise = new Promise((resolve) => {
     let ok = false;
     const show = () => {
-      const input = h('input', { type: 'password', required: true, autocomplete: 'current-password', placeholder: 'Mật khẩu' });
+      const input = h('input', { type: 'password', required: true, autocomplete: 'current-password', placeholder: 'Password' });
       const err = h('p', { class: 'warn-text', style: 'grid-column:1/-1;margin:0' });
       const f = h('form', { class: 'form' },
-        h('label', { class: 'full' }, 'Trang này có mật khẩu, nhập để tiếp tục', input),
+        h('label', { class: 'full' }, 'This page is password protected', input),
         err,
-        h('div', { class: 'row', style: 'grid-column:1/-1;justify-content:flex-end' }, h('button', { type: 'submit', class: 'btn primary' }, 'Vào')));
+        h('div', { class: 'row', style: 'grid-column:1/-1;justify-content:flex-end' }, h('button', { type: 'submit', class: 'btn primary' }, 'Enter')));
       f.addEventListener('submit', async (e) => {
         e.preventDefault();
         const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: input.value }) });
-        if (r.ok) { ok = true; closeModal(); resolve(); } else { err.textContent = 'Sai mật khẩu, thử lại nhé.'; input.select(); }
+        if (r.ok) { ok = true; closeModal(); resolve(); } else { err.textContent = 'Wrong password, try again.'; input.select(); }
       });
-      openModal('🔒 Đăng nhập', f, { onClose: () => { if (!ok) setTimeout(show, 200); } });
+      openModal('Sign in', f, { onClose: () => { if (!ok) setTimeout(show, 200); } });
       setTimeout(() => input.focus(), 30);
     };
     show();
@@ -873,7 +868,7 @@ function askLogin() {
 
 /* ---------- Vote ---------- */
 function openVote() {
-  if (!S.current) return toast('Rút một ly trước đã', 'warn');
+  if (!S.current) return toast('Draw a drink first', 'warn');
   const id = S.current;
   const c = drink(id);
   const counts = LIST.tiers.map(() => 0);
@@ -885,13 +880,13 @@ function openVote() {
   const start = () => {
     if (timer) return;
     if (left <= 0) left = dur;
-    timer = setInterval(() => { left--; if (left <= 0) { left = 0; stop(); toast('⏱ Hết giờ! Nhấn Enter để chốt', 'ok'); } paint(); }, 1000);
+    timer = setInterval(() => { left--; if (left <= 0) { left = 0; stop(); toast('Time is up! Press Enter to settle it', 'ok'); } paint(); }, 1000);
   };
   const winner = () => { const mx = Math.max(...counts); return mx > 0 ? counts.indexOf(mx) : -1; };
   const bump = (i, d) => { counts[i] = Math.max(0, counts[i] + d); paint(); };
   const apply = () => {
     const w = winner();
-    if (w < 0) return toast('Chưa có phiếu nào', 'warn');
+    if (w < 0) return toast('No votes yet', 'warn');
     log({ type: 'vote', item: id, counts: [...counts], tier: LIST.tiers[w].id });
     closeModal();
     if (S.current === id) place(id, LIST.tiers[w].id);
@@ -921,13 +916,13 @@ function openVote() {
             type: 'button', class: `btn sm${dur === s ? ' primary' : ''}`,
             onclick: () => { dur = s; store.set('tlc:voteDur', String(s)); stop(); left = s; paint(); },
           }, `${s}s`)),
-          h('button', { type: 'button', class: 'btn sm', onclick: () => { timer ? stop() : start(); paint(); } }, timer ? '❚❚ Dừng' : '▶ Chạy giờ'),
-          h('button', { type: 'button', class: 'btn sm', onclick: () => { stop(); left = dur; counts.fill(0); paint(); } }, '↺ Làm lại')),
-        h('button', { type: 'button', class: 'btn primary', onclick: apply }, w >= 0 ? `Chốt → ${LIST.tiers[w].name} (Enter)` : 'Chốt (Enter)')),
-      h('p', { class: 'muted' }, `Bấm vào cột (hoặc phím 1–${Math.min(9, LIST.tiers.length)}) để thêm phiếu, chuột phải để bớt. Space chạy / dừng giờ, Enter để chốt.`),
+          h('button', { type: 'button', class: 'btn sm', onclick: () => { timer ? stop() : start(); paint(); } }, timer ? 'Pause' : 'Start timer'),
+          h('button', { type: 'button', class: 'btn sm', onclick: () => { stop(); left = dur; counts.fill(0); paint(); } }, 'Reset')),
+        h('button', { type: 'button', class: 'btn primary', onclick: apply }, w >= 0 ? `Settle → ${LIST.tiers[w].name} (Enter)` : 'Settle (Enter)')),
+      h('p', { class: 'muted' }, `Click a column (or keys 1–${Math.min(9, LIST.tiers.length)}) to add a vote, right-click to remove one. Space starts / pauses the timer, Enter settles it.`),
     );
   }
-  openModal('⏱ Cả bàn cùng vote', body, {
+  openModal('Table vote', body, {
     onKey: (e) => {
       const dm = /^(Digit|Numpad)(\d)$/.exec(e.code);
       if (dm) { const i = Number(dm[2]) - 1; if (i >= 0 && i < counts.length) { e.preventDefault(); bump(i, e.shiftKey ? -1 : 1); } return; }
@@ -942,58 +937,58 @@ function openVote() {
 /* ---------- Luật ---------- */
 function openRules() {
   const steps = [
-    ['🎲', 'Bấm Rút ly để bartender lắc ra một ly.'],
-    ['ⓘ', 'Rê chuột vào ly (không cần bấm) để xem công thức IBA và câu chuyện.'],
-    ['👆', 'Bấm vào một hàng trên bảng (hoặc phím số) để xếp ly.'],
+    ['1', 'Press Draw a drink and the bartender shakes one up.'],
+    ['2', 'Hover any drink (no click needed) for the IBA recipe and its story.'],
+    ['3', 'Click a tier row on the board (or press its number) to rank it.'],
   ];
   const tips = [
-    'Rê chuột vào bất kỳ ly nào trên bảng cũng hiện khung thông tin đầy đủ. Trên điện thoại, bấm nút ⓘ.',
-    'Chưa uống ly nào bao giờ? Bấm “Chưa thử” (phím X) để để riêng ra.',
-    'Tắt nút trộn 🔀 để rút lần lượt theo dòng IBA hoặc theo rượu nền (đổi trong Quầy bar 🍸).',
-    'Quầy bar 🍸: bỏ tick dòng, loại rượu nền hoặc từng ly không muốn xếp lượt này.',
-    'Nút “Gọn / Đầy đủ” trên bảng: đổi kiểu thẻ, bản đầy đủ có mô tả ngắn.',
-    'Kéo thẻ để đổi hạng hoặc đổi thứ tự. Chuột phải vào thẻ để đưa ly lên quầy xem lại.',
-    'Bấm vào tiêu đề hoặc tên hạng để sửa chữ.',
+    'Hovering any drink on the board opens its full details. On a phone, tap More.',
+    'Never had it? Press “Not tried” (key X) to set it aside.',
+    'Turn shuffle off to draw in order by IBA category or base spirit (switch in the Bar menu).',
+    'Bar menu: untick a category, a base spirit or single drinks to leave them out of this session.',
+    'Compact / Full on the board switches the card style; Full shows a short description.',
+    'Drag cards to move or reorder them. Right-click a card to put it back on the bar.',
+    'Click the title or a tier name to edit it.',
   ];
   const keys = [
-    ['Space', 'Rút ly · mở / đóng thông tin ly'], ['N', 'Rút ly (Shift + N: để sau)'], [`1 – ${Math.min(9, LIST.tiers.length)}`, 'Xếp vào hạng'], ['X', 'Chưa thử / bỏ qua'], ['Z', 'Hoàn tác'],
-    ['I', 'Thông tin ly'], ['O', 'Mở trang IBA'], ['S', 'Bật/tắt ngẫu nhiên'], ['L', 'Chọn ly'], ['F', 'Quầy bar (lọc ly)'], ['V', 'Đổi kiểu thẻ'], ['T', 'Vote'], ['M', 'Menu'],
+    ['Space', 'Draw · open / close details'], ['N', 'Draw (Shift + N: later)'], [`1 – ${Math.min(9, LIST.tiers.length)}`, 'Rank into tier'], ['X', 'Not tried'], ['Z', 'Undo'],
+    ['I', 'Drink details'], ['O', 'Open on IBA'], ['S', 'Shuffle on / off'], ['L', 'Pick a drink'], ['F', 'Bar menu (filters)'], ['V', 'Card style'], ['T', 'Vote'], ['M', 'Menu'],
   ];
-  openModal('Cách chơi', h('div', { class: 'rules' },
+  openModal('How it works', h('div', { class: 'rules' },
     h('ol', { class: 'steps' }, steps.map(([icon, text]) => h('li', {}, h('span', { class: 'step-icon' }, icon), text))),
-    h('h3', {}, 'Các hạng'),
+    h('h3', {}, 'Tiers'),
     h('dl', {}, LIST.tiers.map((t, i) => [
       h('dt', {}, h('span', { class: 'tag', style: `--c:${t.color};--t:${t.text}` }, `${i + 1} · ${t.name}`)),
       h('dd', {}, t.sub)])),
-    h('h3', {}, '3 dòng cocktail của IBA'),
+    h('h3', {}, 'The 3 IBA categories'),
     h('dl', {}, CAT_ORDER.map((k) => [
       h('dt', {}, h('span', { class: 'cat-badge', style: `--cc:${CATS[k].color}` }, CATS[k].name)),
-      h('dd', {}, `${CATS[k].vi} · ${CATALOG.filter((c) => c.category === k).length} ly`)])),
-    h('h3', {}, 'Mẹo'),
+      h('dd', {}, `${CATS[k].about} · ${CATALOG.filter((c) => c.category === k).length} drinks`)])),
+    h('h3', {}, 'Tips'),
     h('ul', { class: 'tips' }, tips.map((t) => h('li', {}, t))),
-    h('h3', {}, 'Phím tắt'),
+    h('h3', {}, 'Shortcuts'),
     h('div', { class: 'keys' }, keys.map(([k, d]) => h('div', { class: 'key' }, h('kbd', {}, k), h('span', {}, d)))),
-    h('p', { class: 'muted', style: 'margin-top:16px' }, 'Ảnh, công thức, cách pha và trang trí lấy nguyên văn từ iba-world.com. Mô tả, rượu nền và câu chuyện được viết thêm bằng tiếng Việt.')));
+    h('p', { class: 'muted', style: 'margin-top:16px' }, 'Photos, recipes, methods and garnishes are taken verbatim from iba-world.com. Descriptions, base spirits and stories were written for this site.')));
 }
 
 /* ---------- Menu ---------- */
 function openMenu() {
   const item = (title, desc, fn, cls = '') => h('button', { type: 'button', class: `menu-item ${cls}`, onclick: fn }, h('b', {}, title), h('span', {}, desc));
   openModal('Menu', h('div', { class: 'menu-grid' },
-    item('🆕 Lần xếp mới', 'Bắt đầu lại từ đầu', () => {
-      if (confirm('Bắt đầu lần xếp mới? Lần xếp hiện tại vẫn được lưu.')) { closeModal(); newSession(); }
+    item('New session', 'Start over from scratch', () => {
+      if (confirm('Start a new session? The current one stays saved.')) { closeModal(); newSession(); }
     }),
-    item('🗂 Lịch sử', 'Mở lại các lần xếp trước', openHistory),
-    item('🍸 Quầy bar', `Lọc theo dòng, rượu nền · đang ${playDrinks().length}/${ACTIVE.length} ly`, openBarMenu),
-    item('☰ Chọn ly', 'Bấm một ly để đưa lên quầy ngay', openChooser),
-    item('🗑 Quản lý ly', 'Xoá hoặc khôi phục ly trong danh sách', openManage),
-    item('📜 Nhật ký', `${S.events.length} thao tác`, openLog),
-    item('🎨 Sửa tiêu đề & hạng', 'Tên, màu, thêm hoặc xoá hạng', () => openLabelEditor()),
-    item('✏️ Đổi tên lần xếp', S.name, renameSession),
-    item(`🃏 Kiểu thẻ: ${cardView() === 'full' ? 'Đầy đủ' : 'Gọn'}`, 'Bấm để đổi (phím V)', () => { setCardView(cardView() === 'full' ? 'compact' : 'full'); closeModal(); }),
-    item('⬇️ Tải kết quả', 'File .md', () => exportSession(S.id)),
-    item('💾 Sao lưu', 'File .json', exportJSON),
-    item('📥 Khôi phục từ file', 'Nhập file .json', importSessions),
+    item('History', 'Reopen earlier sessions', openHistory),
+    item('Bar menu', `Filter by category, base spirit · ${playDrinks().length}/${ACTIVE.length} drinks`, openBarMenu),
+    item('Pick a drink', 'Put any drink on the bar now', openChooser),
+    item('Manage drinks', 'Remove or restore drinks in the list', openManage),
+    item('Log', `${S.events.length} actions`, openLog),
+    item('Title & tiers', 'Names, colours, add or remove tiers', () => openLabelEditor()),
+    item('Rename session', S.name, renameSession),
+    item(`Card style: ${cardView() === 'full' ? 'Full' : 'Compact'}`, 'Click to switch (key V)', () => { setCardView(cardView() === 'full' ? 'compact' : 'full'); closeModal(); }),
+    item('Download results', '.md file', () => exportSession(S.id)),
+    item('Back up', '.json file', exportJSON),
+    item('Restore from file', 'Import a .json file', importSessions),
   ));
 }
 /* ---------- Sửa tiêu đề & các hạng ---------- */
@@ -1005,13 +1000,14 @@ function idealText(hex) {
 const TIER_COLORS = ['#b8324a', '#d9692e', '#e0a845', '#8fa86a', '#6d7b86', '#4fb3a9', '#9b7fd1', '#c2577a'];
 /* Bảng màu dải: màu đầu cho hạng cao nhất, màu cuối cho hạng thấp nhất */
 const PALETTES = [
-  { id: 'bar', name: 'Quầy bar', stops: ['#b8324a', '#d9692e', '#e0a845', '#8fa86a', '#6d7b86'] },
+  { id: 'slowbar', name: 'Slow bar', stops: ['#8e3b2f', '#a0642f', '#9b8650', '#66755a', '#55595c'] },
+  { id: 'bar', name: 'Bright bar', stops: ['#b8324a', '#d9692e', '#e0a845', '#8fa86a', '#6d7b86'] },
   { id: 'negroni', name: 'Negroni', stops: ['#7d1424', '#b3262f', '#dd4d34', '#f08a4b', '#f6c17d'] },
   { id: 'whisky', name: 'Whisky', stops: ['#4f2410', '#7f421c', '#b06d2b', '#d59f58', '#ecd3a1'] },
   { id: 'tiki', name: 'Tiki', stops: ['#e4572e', '#f3a712', '#a8c256', '#29a19c', '#2e5e73'] },
-  { id: 'citrus', name: 'Cam chanh', stops: ['#f4c430', '#f5a742', '#e98a4e', '#a9cf54', '#58b368'] },
-  { id: 'midnight', name: 'Nửa đêm', stops: ['#d4a5e0', '#a383db', '#7083dc', '#4f9ad6', '#3fb6c4'] },
-  { id: 'classic', name: 'Kinh điển', stops: ['#ff7f7f', '#ffbf7f', '#ffdf7f', '#ffff7f', '#bfff7f', '#7fff7f'] },
+  { id: 'citrus', name: 'Citrus', stops: ['#f4c430', '#f5a742', '#e98a4e', '#a9cf54', '#58b368'] },
+  { id: 'midnight', name: 'Midnight', stops: ['#d4a5e0', '#a383db', '#7083dc', '#4f9ad6', '#3fb6c4'] },
+  { id: 'classic', name: 'Classic', stops: ['#ff7f7f', '#ffbf7f', '#ffdf7f', '#ffff7f', '#bfff7f', '#7fff7f'] },
 ];
 const hexToRgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const rgbToHex = (rgb) => `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
@@ -1031,7 +1027,7 @@ function recolor(tiers, paletteId) {
   sampleStops(pal.stops, tiers.length).forEach((c, i) => { tiers[i].color = c; tiers[i].text = idealText(c); });
   return tiers;
 }
-function newTier(existing, name = 'HẠNG MỚI') {
+function newTier(existing, name = 'NEW TIER') {
   const used = new Set(existing.map((t) => t.id));
   let id = slug(name);
   for (let n = 2; used.has(id); n++) id = `${slug(name)}-${n}`;
@@ -1074,7 +1070,7 @@ function openLabelEditor(focus = null) {
   function paintPalettes() {
     const custom = h('button', { type: 'button', class: `palette${draft.palette === 'custom' ? ' on' : ''}`, onclick: () => { draft.palette = 'custom'; paintPalettes(); } },
       h('span', { class: 'palette-bar', style: `background:linear-gradient(90deg,${draft.tiers.map((t) => t.color).join(',') || '#ccc,#ccc'})` }),
-      h('span', { class: 'palette-name' }, 'Tự chọn'));
+      h('span', { class: 'palette-name' }, 'Custom'));
     palettes.replaceChildren(...PALETTES.map((pal) => h('button', {
       type: 'button',
       class: `palette${draft.palette === pal.id ? ' on' : ''}`,
@@ -1090,10 +1086,10 @@ function openLabelEditor(focus = null) {
     paintPalettes();
   };
   const removeAt = (i) => {
-    if (draft.tiers.length <= 1) return toast('Cần ít nhất 1 hạng', 'warn');
+    if (draft.tiers.length <= 1) return toast('At least one tier is needed', 'warn');
     const t = draft.tiers[i];
     const n = (S.tiers[t.id] || []).length;
-    if (n && !confirm(`Xoá hạng ${t.name}? ${n} ly trong hạng này sẽ trở lại quầy.`)) return;
+    if (n && !confirm(`Delete tier ${t.name}? Its ${n} drinks go back to the queue.`)) return;
     const next = [...draft.tiers]; next.splice(i, 1);
     reorder(next);
   };
@@ -1108,7 +1104,7 @@ function openLabelEditor(focus = null) {
       pv.style.setProperty('--c', color);
       pv.style.setProperty('--t', cols ? idealText(color) : t.text);
       pv.querySelector('.tier-num').textContent = pos + 1;
-      row.querySelector('.tier-pos').textContent = `Hạng ${pos + 1}`;
+      row.querySelector('.tier-pos').textContent = `Tier ${pos + 1}`;
       row.querySelector('input[type=color]').value = color;
     });
   }
@@ -1151,24 +1147,24 @@ function openLabelEditor(focus = null) {
         preview.querySelector('.tier-name').textContent = t.name || '…';
         preview.querySelector('.tier-sub').textContent = t.sub;
       };
-      const name = h('input', { type: 'text', value: t.name, maxlength: 30, placeholder: 'Tên hạng', dataset: { key: `tier-${t.id}` } });
+      const name = h('input', { type: 'text', value: t.name, maxlength: 30, placeholder: 'Tier name', dataset: { key: `tier-${t.id}` } });
       name.addEventListener('input', () => { t.name = name.value; paint(); });
-      const sub = h('input', { type: 'text', value: t.sub, maxlength: 80, placeholder: 'Mô tả' });
+      const sub = h('input', { type: 'text', value: t.sub, maxlength: 80, placeholder: 'Description' });
       sub.addEventListener('input', () => { t.sub = sub.value; paint(); });
-      const color = h('input', { type: 'color', value: t.color, title: 'Màu' });
+      const color = h('input', { type: 'color', value: t.color, title: 'Colour' });
       color.addEventListener('input', () => {
         t.color = color.value; t.text = idealText(color.value); paint();
         draft.palette = 'custom';
         paintPalettes();
       });
-      const handle = h('button', { type: 'button', class: 'grip', title: 'Kéo để đổi thứ tự', 'aria-label': `Đổi thứ tự hạng ${t.name}`, html: GRIP });
+      const handle = h('button', { type: 'button', class: 'grip', title: 'Drag to reorder', 'aria-label': `Reorder tier ${t.name}`, html: GRIP });
       const row = h('div', { class: 'tier-edit', dataset: { index: i } }, preview,
         h('div', { class: 'tier-edit-fields' },
-          h('label', {}, h('span', { class: 'tier-pos' }, `Hạng ${i + 1}`), name),
-          h('label', {}, 'Mô tả', sub)),
+          h('label', {}, h('span', { class: 'tier-pos' }, `Tier ${i + 1}`), name),
+          h('label', {}, 'Description', sub)),
         h('div', { class: 'tier-edit-tools' },
-          h('label', { class: 'tier-edit-color', title: 'Màu' }, color),
-          h('button', { type: 'button', class: 'icon-btn danger', title: 'Xoá hạng', onclick: () => removeAt(i) }, '✕'),
+          h('label', { class: 'tier-edit-color', title: 'Colour' }, color),
+          h('button', { type: 'button', class: 'icon-btn danger', title: 'Delete tier', onclick: () => removeAt(i) }, '✕'),
           handle));
       handle.addEventListener('pointerdown', (e) => startDrag(e, row));
       handle.addEventListener('keydown', (e) => {
@@ -1188,14 +1184,14 @@ function openLabelEditor(focus = null) {
   paintPalettes();
 
   const form = h('form', { class: 'label-editor' },
-    h('h3', {}, 'Tiêu đề'),
+    h('h3', {}, 'Title'),
     h('div', { class: 'form' },
-      field('Dòng nhỏ phía trên', draft.eyebrow, (v) => { draft.eyebrow = v; }, { key: 'eyebrow', max: 60 }),
-      field('Tiêu đề chính', draft.title, (v) => { draft.title = v; }, { key: 'title', max: 60 }),
-      field('Mô tả', draft.description, (v) => { draft.description = v; }, { area: true, key: 'description', max: 400 })),
-    h('h3', { style: 'margin-top:18px' }, 'Bảng màu'),
+      field('Small line above', draft.eyebrow, (v) => { draft.eyebrow = v; }, { key: 'eyebrow', max: 60 }),
+      field('Main title', draft.title, (v) => { draft.title = v; }, { key: 'title', max: 60 }),
+      field('Description', draft.description, (v) => { draft.description = v; }, { area: true, key: 'description', max: 400 })),
+    h('h3', { style: 'margin-top:18px' }, 'Palette'),
     palettes,
-    h('h3', { style: 'margin-top:18px' }, 'Các hạng'),
+    h('h3', { style: 'margin-top:18px' }, 'Tiers'),
     list,
     h('button', {
       type: 'button', class: 'btn add-tier-btn',
@@ -1205,22 +1201,22 @@ function openLabelEditor(focus = null) {
         const last = inputs[inputs.length - 2];
         if (last) { last.focus(); last.select(); }
       },
-    }, '＋ Thêm hạng'),
+    }, '＋ Add tier'),
     h('div', { class: 'row', style: 'justify-content:flex-end;margin-top:12px' },
-      h('button', { type: 'button', class: 'btn', onclick: closeModal }, 'Huỷ'),
-      h('button', { type: 'submit', class: 'btn primary' }, 'Lưu')));
+      h('button', { type: 'button', class: 'btn', onclick: closeModal }, 'Cancel'),
+      h('button', { type: 'submit', class: 'btn primary' }, 'Save')));
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (!draft.title.trim() || draft.tiers.some((t) => !t.name.trim())) return toast('Tiêu đề và tên hạng không được để trống', 'warn');
+    if (!draft.title.trim() || draft.tiers.some((t) => !t.name.trim())) return toast('Title and tier names cannot be empty', 'warn');
     LIST.eyebrow = draft.eyebrow.trim();
     LIST.title = draft.title.trim();
     LIST.description = draft.description.trim();
     LIST.palette = draft.palette;
     applyTiers(draft.tiers.map((t) => ({ ...t, name: t.name.trim(), sub: t.sub.trim() })));
     closeModal();
-    toast('✓ Đã lưu', 'ok');
+    toast('Saved', 'ok');
   });
-  openModal('Sửa tiêu đề & các hạng', form, { wide: true });
+  openModal('Title & tiers', form, { wide: true });
   setTimeout(() => {
     const el = focus && form.querySelector(`[data-key="${focus}"]`);
     if (el) { el.focus(); if (el.select) el.select(); }
@@ -1229,11 +1225,11 @@ function openLabelEditor(focus = null) {
 
 /* ---------- Sửa trực tiếp tại chỗ: bấm vào chữ -> gõ -> Enter lưu / Esc huỷ ---------- */
 const INLINE_FIELDS = {
-  eyebrow: { max: 60, label: 'dòng nhỏ phía trên' },
-  title: { max: 60, required: true, label: 'tiêu đề' },
-  description: { max: 400, label: 'mô tả' },
-  name: { max: 30, required: true, label: 'tên hạng' },
-  sub: { max: 80, label: 'mô tả hạng' },
+  eyebrow: { max: 60, label: 'the small line' },
+  title: { max: 60, required: true, label: 'the title' },
+  description: { max: 400, label: 'the description' },
+  name: { max: 30, required: true, label: 'the tier name' },
+  sub: { max: 80, label: 'the tier description' },
 };
 function inlineSpec(el) {
   return el.dataset.edit === 'tier' ? INLINE_FIELDS[el.dataset.prop] : INLINE_FIELDS[el.dataset.edit];
@@ -1278,7 +1274,7 @@ function startInlineEdit(el) {
     el.classList.remove('editing');
     const value = el.textContent.replace(/\s+/g, ' ').trim().slice(0, spec.max);
     if (cancelled || value === original) { el.textContent = original; return; }
-    if (!value && spec.required) { el.textContent = original; toast(`Không để trống ${spec.label}`, 'warn'); return; }
+    if (!value && spec.required) { el.textContent = original; toast(`${spec.label[0].toUpperCase()}${spec.label.slice(1)} cannot be empty`, 'warn'); return; }
     if (el.dataset.edit === 'tier') tierById(el.dataset.tier)[el.dataset.prop] = value;
     else LIST[el.dataset.edit] = value;
     saveList();
@@ -1286,7 +1282,7 @@ function startInlineEdit(el) {
     save();
     renderHeader();
     render();
-    toast(`✓ Đã lưu ${spec.label}`, 'ok');
+    toast(`Saved ${spec.label}`, 'ok');
   };
   el.addEventListener('keydown', onKey);
   el.addEventListener('paste', onPaste);
@@ -1301,7 +1297,7 @@ document.addEventListener('click', (e) => {
 });
 
 function renameSession() {
-  const name = prompt('Tên lần xếp:', S.name);
+  const name = prompt('Session name:', S.name);
   if (!name || !name.trim() || name.trim() === S.name) return;
   S.name = name.trim();
   log({ type: 'rename', name: S.name });
@@ -1323,10 +1319,10 @@ function importSessions() {
       try {
         const data = JSON.parse(await file.text());
         const s = data && data.session ? data.session : data;
-        if (!s || !s.id || !s.tiers || !s.listId) throw new Error('không phải file lần xếp');
-        if (s.listId !== LIST.id) throw new Error(`thuộc danh sách khác (${s.listId})`);
+        if (!s || !s.id || !s.tiers || !s.listId) throw new Error('not a session file');
+        if (s.listId !== LIST.id) throw new Error(`belongs to another list (${s.listId})`);
         const exists = await api.get(`/api/sessions/${encodeURIComponent(s.id)}`).then(() => true, () => false);
-        if (exists && !confirm(`“${s.name}” đã có ở đây. Ghi đè bằng bản trong file?`)) continue;
+        if (exists && !confirm(`“${s.name}” already exists. Overwrite it with the file?`)) continue;
         await api.put(`/api/sessions/${encodeURIComponent(s.id)}`, s);
         ok++; lastId = s.id;
       } catch (e) {
@@ -1335,7 +1331,7 @@ function importSessions() {
     }
     input.remove();
     if (ok) {
-      toast(`📥 Đã nhập ${ok} lần xếp`, 'ok');
+      toast(`Imported ${ok} session${ok > 1 ? 's' : ''}`, 'ok');
       if (ok === 1 && lastId) await loadSession(lastId); else openHistory();
     }
   });
@@ -1351,68 +1347,68 @@ function exportJSON() {
 }
 
 async function openHistory() {
-  const body = h('div', {}, h('p', { class: 'muted' }, 'Đang tải…'));
-  openModal('🗂 Lịch sử các lần xếp', body, { wide: true });
+  const body = h('div', {}, h('p', { class: 'muted' }, 'Loading…'));
+  openModal('History', body, { wide: true });
   if (saveTimer) await flush();
   let rows;
-  try { rows = await api.get(`/api/sessions?list=${LIST.id}`); } catch (e) { body.replaceChildren(h('p', {}, `Lỗi: ${e.message}`)); return; }
+  try { rows = await api.get(`/api/sessions?list=${LIST.id}`); } catch (e) { body.replaceChildren(h('p', {}, `Error: ${e.message}`)); return; }
   body.replaceChildren(
     h('div', { class: 'table-wrap' }, h('table', {},
-      h('thead', {}, h('tr', {}, ['Lần xếp', 'Bắt đầu', 'Cập nhật', 'Tiến độ', ''].map((x) => h('th', {}, x)))),
+      h('thead', {}, h('tr', {}, ['Session', 'Started', 'Updated', 'Progress', ''].map((x) => h('th', {}, x)))),
       h('tbody', {}, rows.map((r) => h('tr', { class: r.id === S.id ? 'current' : '' },
-        h('td', {}, h('b', {}, r.name), r.id === S.id ? ' (đang mở)' : '', r.finished ? ' ✅' : ''),
+        h('td', {}, h('b', {}, r.name), r.id === S.id ? ' (open)' : '', r.finished ? ' ✅' : ''),
         h('td', {}, fmtDateTime(r.createdAt)),
         h('td', {}, fmtDateTime(r.updatedAt)),
-        h('td', {}, `${r.placed}/${r.total} xếp${r.removed ? ` · ${r.removed} chưa thử` : ''} · ${r.events} thao tác`),
+        h('td', {}, `${r.placed}/${r.total} ranked${r.removed ? ` · ${r.removed} not tried` : ''} · ${r.events} actions`),
         h('td', {}, h('div', { class: 'row' },
-          r.id !== S.id ? h('button', { class: 'btn sm primary', onclick: async () => { closeModal(); await loadSession(r.id); toast(`Đã mở ${r.name}`, 'ok'); } }, 'Mở') : null,
-          h('button', { class: 'btn sm', onclick: () => exportSession(r.id) }, 'Xuất .md'),
+          r.id !== S.id ? h('button', { class: 'btn sm primary', onclick: async () => { closeModal(); await loadSession(r.id); toast(`Opened ${r.name}`, 'ok'); } }, 'Open') : null,
+          h('button', { class: 'btn sm', onclick: () => exportSession(r.id) }, 'Export .md'),
           r.id !== S.id ? h('button', {
             class: 'btn sm danger',
             onclick: async () => {
-              if (!confirm(`Xoá vĩnh viễn “${r.name}” (kèm nhật ký)?`)) return;
+              if (!confirm(`Delete “${r.name}” and its log for good?`)) return;
               await api.del(`/api/sessions/${r.id}`);
               openHistory();
             },
-          }, 'Xoá') : null))))))));
+          }, 'Delete') : null))))))));
 }
 
 function describeEvent(e) {
   const c = e.item ? nameOf(e.item) : '';
   const tn = (id) => (tierById(id) || {}).name || id;
   switch (e.type) {
-    case 'start': return 'Bắt đầu lần xếp';
-    case 'draw': return `🎲 Rút: ${c}`;
-    case 'skip-draw': return `🎲 Để sau “${nameOf(e.skipped)}”, rút: ${c}`;
-    case 'place': return `Xếp ${c} → ${tn(e.tier)}`;
-    case 'move': return `Chuyển ${c}: ${tn(e.from)} → ${tn(e.tier)}`;
-    case 'reorder': return `Đổi thứ tự ${c} trong ${tn(e.tier)}`;
-    case 'remove': return `Chưa thử / bỏ qua: ${c}`;
-    case 'restore': return `Trả ${c} về quầy`;
-    case 'relisten': return `Đưa ${c} lên quầy xem lại`;
-    case 'vote': return `⏱ Vote ${c}: ${(e.counts || []).map((n, i) => `${LIST.tiers[i] ? LIST.tiers[i].name : i + 1} ${n}`).join(' · ')}`;
-    case 'undo': return '↶ Hoàn tác';
-    case 'rename': return `Đổi tên thành “${e.name}”`;
-    case 'draw-mode': return e.mode === 'group' ? '🍸 Rút lần lượt theo nhóm' : '🔀 Rút ngẫu nhiên';
-    case 'group-by': return `Nhóm theo ${e.by === 'spirit' ? 'rượu nền' : 'dòng IBA'}`;
-    case 'pick': return `☰ Chọn ly: ${c}`;
-    case 'filter': return `🍸 ${e.on ? 'Bật' : 'Tắt'} ${e.count} ly trong Quầy bar`;
-    case 'delete-item': return `🗑 Xoá ly khỏi danh sách: ${e.title || c}`;
-    case 'restore-item': return `↩ Đưa ly trở lại danh sách: ${c}`;
-    case 'edit-labels': return '🎨 Sửa tiêu đề / các hạng';
-    case 'finish': return '🎉 Xếp xong toàn bộ';
+    case 'start': return 'Session started';
+    case 'draw': return `Drew ${c}`;
+    case 'skip-draw': return `Saved “${nameOf(e.skipped)}” for later, drew ${c}`;
+    case 'place': return `${c} → ${tn(e.tier)}`;
+    case 'move': return `Moved ${c}: ${tn(e.from)} → ${tn(e.tier)}`;
+    case 'reorder': return `Reordered ${c} in ${tn(e.tier)}`;
+    case 'remove': return `Not tried: ${c}`;
+    case 'restore': return `${c} back in the queue`;
+    case 'relisten': return `${c} back on the bar`;
+    case 'vote': return `Vote on ${c}: ${(e.counts || []).map((n, i) => `${LIST.tiers[i] ? LIST.tiers[i].name : i + 1} ${n}`).join(' · ')}`;
+    case 'undo': return 'Undo';
+    case 'rename': return `Renamed to “${e.name}”`;
+    case 'draw-mode': return e.mode === 'group' ? 'Drawing in order by group' : 'Shuffle on';
+    case 'group-by': return `Grouped by ${e.by === 'spirit' ? 'base spirit' : 'IBA category'}`;
+    case 'pick': return `Picked ${c}`;
+    case 'filter': return `Bar menu: ${e.count} drink${e.count > 1 ? 's' : ''} ${e.on ? 'on' : 'off'}`;
+    case 'delete-item': return `Removed from the list: ${e.title || c}`;
+    case 'restore-item': return `Restored to the list: ${c}`;
+    case 'edit-labels': return 'Edited title / tiers';
+    case 'finish': return 'Everything ranked';
     default: return `${e.type} ${c}`;
   }
 }
 function openLog() {
-  openModal(`📜 Nhật ký — ${S.name}`, h('div', {},
-    h('p', { class: 'muted' }, `${S.events.length} thao tác`),
+  openModal(`Log — ${S.name}`, h('div', {},
+    h('p', { class: 'muted' }, `${S.events.length} actions`),
     h('ul', { class: 'log-list' }, [...S.events].reverse().map((e) => h('li', {}, h('time', {}, fmtTime(e.t)), h('span', {}, describeEvent(e)))))), { wide: true });
 }
 
 /* ---------- Quầy bar: tick / bỏ tick dòng, rượu nền, từng ly trong lượt này ---------- */
 function statusTagEl(id) {
-  if (!inPlay(id)) return h('span', { class: 'tag off' }, 'Không xếp');
+  if (!inPlay(id)) return h('span', { class: 'tag off' }, 'Off');
   const l = locate(id);
   const t = l.zone === 'tier' ? tierById(l.tier) : null;
   return h('span', { class: 'tag', style: t ? `--c:${t.color};--t:${t.text}` : '' }, statusLabel(id));
@@ -1424,7 +1420,7 @@ function setInPlay(ids, include) {
   if (!target.length) return true;
   if (!include) {
     const placedN = target.filter((id) => locate(id).zone === 'tier').length;
-    if (placedN && !confirm(`${placedN} ly đã xếp sẽ bị gỡ khỏi bảng. Tiếp tục?`)) return false;
+    if (placedN && !confirm(`${placedN} ranked drink${placedN > 1 ? 's' : ''} will be taken off the board. Continue?`)) return false;
   }
   commit({ type: 'filter', on: include, count: target.length }, () => {
     target.forEach((id) => { if (include) ex.delete(id); else { ex.add(id); detach(id); } });
@@ -1446,13 +1442,13 @@ function openBarMenu() {
   }
   function groupEl(g, ex) {
     const ids = g.drinks.map((x) => x.id);
-    const { cb, onN } = triBox(ids, ex, 'Xếp cả nhóm');
+    const { cb, onN } = triBox(ids, ex, 'Include the whole group');
     const done = ids.filter((id) => locate(id).zone === 'tier').length;
-    const info = [onN === ids.length ? `${ids.length} ly` : `${onN}/${ids.length} ly`, g.sub, done ? `đã xếp ${done}` : null].filter(Boolean).join(' · ');
+    const info = [onN === ids.length ? `${ids.length} drinks` : `${onN}/${ids.length} drinks`, g.sub, done ? `${done} ranked` : null].filter(Boolean).join(' · ');
     const isOpen = open.has(g.key);
     const head = h('div', {
       class: 'grp-head expandable',
-      title: isOpen ? 'Bấm để thu gọn' : 'Bấm để xem các ly',
+      title: isOpen ? 'Collapse' : 'Show drinks',
       onclick: () => { if (isOpen) open.delete(g.key); else open.add(g.key); paint(); },
     },
     h('span', { class: 'grp-check' }, cb, h('span', { class: 'grp-swatch', style: `--sc:${g.color}` }), h('span', { class: 'grp-text' }, h('b', {}, g.name), h('small', {}, info))),
@@ -1470,7 +1466,7 @@ function openBarMenu() {
     const other = S.groupBy === 'spirit' ? 'category' : 'spirit';
     const G = GROUP_BY[other];
     return h('div', { class: 'quick-row' },
-      h('span', { class: 'quick-label' }, `Lọc nhanh theo ${G.lower}:`),
+      h('span', { class: 'quick-label' }, `Quick filter by ${G.lower}:`),
       G.order.map((k) => {
         const ids = ACTIVE.filter((c) => G.key(c) === k).map((c) => c.id);
         if (!ids.length) return null;
@@ -1478,7 +1474,7 @@ function openBarMenu() {
         const state = onN === ids.length ? 'on' : onN ? 'some' : 'off';
         return h('button', {
           type: 'button', class: `quick-chip ${state}`, style: `--sc:${G.color(k)}`,
-          title: state === 'off' ? 'Bấm để bật lại' : 'Bấm để tắt cả nhóm này',
+          title: state === 'off' ? 'Turn back on' : 'Turn this whole group off',
           onclick: () => { setInPlay(ids, state === 'off'); paint(); },
         }, h('span', { class: 'dot', style: `--sc:${G.color(k)}` }), G.name(k), h('small', {}, onN === ids.length ? ids.length : `${onN}/${ids.length}`));
       }));
@@ -1488,19 +1484,19 @@ function openBarMenu() {
     const on = ACTIVE.length - ex.size;
     body.replaceChildren(
       h('div', { class: 'chooser-top' },
-        h('span', { class: 'chooser-sum' }, h('b', {}, `${on}/${ACTIVE.length}`), ' ly sẽ được xếp'),
-        h('div', { class: 'seg', role: 'group', 'aria-label': 'Nhóm theo' },
-          Object.entries(GROUP_BY).map(([k, G]) => h('button', { type: 'button', class: `seg-btn${S.groupBy === k ? ' on' : ''}`, onclick: () => { setGroupBy(k); paint(); } }, `Nhóm theo ${G.lower}`))),
+        h('span', { class: 'chooser-sum' }, h('b', {}, `${on}/${ACTIVE.length}`), ' drinks in this session'),
+        h('div', { class: 'seg', role: 'group', 'aria-label': 'Group by' },
+          Object.entries(GROUP_BY).map(([k, G]) => h('button', { type: 'button', class: `seg-btn${S.groupBy === k ? ' on' : ''}`, onclick: () => { setGroupBy(k); paint(); } }, `By ${G.lower}`))),
         h('div', { class: 'row' },
-          h('button', { type: 'button', class: 'btn sm', onclick: () => { setInPlay(ACTIVE.map((x) => x.id), true); paint(); } }, 'Chọn tất cả'),
-          h('button', { type: 'button', class: 'btn sm', onclick: () => { setInPlay(ACTIVE.map((x) => x.id), false); paint(); } }, 'Bỏ chọn tất cả'))),
+          h('button', { type: 'button', class: 'btn sm', onclick: () => { setInPlay(ACTIVE.map((x) => x.id), true); paint(); } }, 'Select all'),
+          h('button', { type: 'button', class: 'btn sm', onclick: () => { setInPlay(ACTIVE.map((x) => x.id), false); paint(); } }, 'Select none'))),
       quickRow(ex),
       h('div', { class: 'chooser-list' }, drinkGroups(ACTIVE).map((g) => groupEl(g, ex))),
       h('div', { class: 'chooser-foot' },
-        h('span', {}, S.drawMode === 'group' ? `Đang rút lần lượt theo ${GROUP_BY[S.groupBy].lower} (thứ tự nhóm ngẫu nhiên)` : 'Bỏ tick những ly không muốn xếp lượt này'),
-        h('button', { type: 'button', class: 'btn primary', onclick: closeModal }, 'Xong')));
+        h('span', {}, S.drawMode === 'group' ? `Drawing in order by ${GROUP_BY[S.groupBy].lower} (groups in random order)` : 'Untick drinks to leave them out of this session'),
+        h('button', { type: 'button', class: 'btn primary', onclick: closeModal }, 'Done')));
   }
-  openModal('🍸 Quầy bar', body, { wide: true });
+  openModal('Bar menu', body, { wide: true });
   paint();
 }
 
@@ -1512,17 +1508,17 @@ function pickDrink(id) {
   const prev = S.current;
   commit({ type: 'pick', item: id, replaced: prev || undefined, from: from.tier || from.zone }, () => { detach(id); S.current = id; });
   S.deferred = S.deferred.filter((x) => x !== id);
-  if (prev) toast(`“${nameOf(prev)}” đã trở về hàng chờ`);
+  if (prev) toast(`“${nameOf(prev)}” went back to the queue`);
 }
 function openChooser() {
-  const q = h('input', { type: 'search', placeholder: 'Tìm tên ly, rượu nền, nguyên liệu…', class: 'pl-search' });
+  const q = h('input', { type: 'search', placeholder: 'Search name, spirit, ingredient…', class: 'pl-search' });
   const count = h('span', { class: 'muted' });
   const list = h('div', { class: 'pl-list', role: 'list' });
   function paint() {
     const term = norm(q.value);
     const rows = drinkGroups(playDrinks(), 'category').flatMap((g) => g.drinks)
       .filter((x) => !term || norm(`${x.name} ${x.base} ${SPIRITS[x.spirit].label} ${CATS[x.category].name} ${x.iba.ingredients.join(' ')}`).includes(term));
-    count.textContent = `${rows.length} ly`;
+    count.textContent = `${rows.length} drinks`;
     list.replaceChildren(...rows.map((x, i) => {
       const cur = S.current === x.id;
       return h('button', {
@@ -1531,7 +1527,7 @@ function openChooser() {
         dataset: { pop: x.id },
         onclick: () => pickDrink(x.id),
       },
-      h('span', { class: 'pl-no' }, cur ? '🍸' : i + 1),
+      h('span', { class: 'pl-no' }, cur ? '●' : i + 1),
       thumb(x, 'pl-art'),
       h('span', { class: 'pl-main' }, h('b', {}, x.name), h('small', {}, spiritDot(x), x.base)),
       h('span', { class: 'pl-album' }, catBadge(x, true)),
@@ -1540,7 +1536,7 @@ function openChooser() {
     }));
   }
   q.addEventListener('input', paint);
-  openModal('Chọn ly để xếp', h('div', { class: 'playlist' }, h('div', { class: 'pl-top' }, q, count), list), { wide: true });
+  openModal('Pick a drink', h('div', { class: 'playlist' }, h('div', { class: 'pl-top' }, q, count), list), { wide: true });
   paint();
   const cur = list.querySelector('.pl-row.current');
   if (cur) cur.scrollIntoView({ block: 'center' });
@@ -1552,8 +1548,8 @@ function deleteDrink(id) {
   const c = drink(id);
   if (!c) return false;
   const where = locate(id);
-  const note = where.zone === 'tier' ? ` Ly đang ở hạng ${tierById(where.tier).name} sẽ bị gỡ khỏi bảng.` : '';
-  if (!confirm(`Xoá “${c.name}” khỏi danh sách?${note} (Có thể khôi phục lại sau.)`)) return false;
+  const note = where.zone === 'tier' ? ` It will be taken off ${tierById(where.tier).name}.` : '';
+  if (!confirm(`Remove “${c.name}” from the list?${note} (You can restore it later.)`)) return false;
   LIST.hidden = [...new Set([...(LIST.hidden || []), id])];
   indexDrinks();
   normalizeSession(S);
@@ -1562,7 +1558,7 @@ function deleteDrink(id) {
   checkFinished();
   save();
   render();
-  toast(`Đã xoá “${c.name}”`, 'ok');
+  toast(`Removed “${c.name}”`, 'ok');
   return true;
 }
 function undeleteDrink(id) {
@@ -1573,16 +1569,16 @@ function undeleteDrink(id) {
   checkFinished();
   save();
   render();
-  toast(`Đã đưa “${nameOf(id)}” trở lại danh sách`, 'ok');
+  toast(`“${nameOf(id)}” is back in the list`, 'ok');
 }
 function openManage() {
-  const q = h('input', { type: 'search', placeholder: 'Tìm ly, rượu nền, dòng…', style: 'flex:1;min-width:200px' });
+  const q = h('input', { type: 'search', placeholder: 'Search drink, spirit, category…', style: 'flex:1;min-width:200px' });
   const count = h('span', { class: 'muted' });
   const tbody = h('tbody');
   const hiddenBox = h('div');
   function paint() {
     const term = norm(q.value);
-    count.textContent = `${ACTIVE.length}/${CATALOG.length} ly trong danh sách`;
+    count.textContent = `${ACTIVE.length} of ${CATALOG.length} drinks in the list`;
     tbody.replaceChildren(...ACTIVE.filter((c) => !term || norm(`${c.name} ${c.base} ${CATS[c.category].name}`).includes(term)).map((c) => {
       const l = locate(c.id);
       const t = l.zone === 'tier' ? tierById(l.tier) : null;
@@ -1590,25 +1586,25 @@ function openManage() {
         h('td', {}, h('span', { class: 'cell-drink', dataset: { pop: c.id } }, thumb(c, 'row-thumb'), h('b', {}, c.name))),
         h('td', {}, catBadge(c, true)),
         h('td', {}, spiritDot(c), ' ', c.base),
-        h('td', {}, h('span', { class: 'tag', style: t ? `--c:${t.color};--t:${t.text}` : '' }, inPlay(c.id) ? statusLabel(c.id) : 'Không xếp')),
+        h('td', {}, h('span', { class: 'tag', style: t ? `--c:${t.color};--t:${t.text}` : '' }, inPlay(c.id) ? statusLabel(c.id) : 'Off')),
         h('td', {}, h('a', { class: 'pill-link', href: c.iba.url, target: '_blank', rel: 'noopener' }, 'IBA ↗')),
         h('td', { class: 'actions-cell' },
-          l.zone === 'removed' ? h('button', { type: 'button', class: 'btn sm', onclick: () => { restoreDrink(c.id); paint(); } }, 'Trả về') : null,
-          S.current !== c.id && inPlay(c.id) ? h('button', { type: 'button', class: 'btn sm', title: 'Đưa lên quầy', onclick: () => { closeModal(); toStage(c.id); } }, 'Lên quầy') : null,
-          h('button', { type: 'button', class: 'btn sm danger', onclick: () => { if (deleteDrink(c.id)) paint(); } }, 'Xoá')));
+          l.zone === 'removed' ? h('button', { type: 'button', class: 'btn sm', onclick: () => { restoreDrink(c.id); paint(); } }, 'Back to queue') : null,
+          S.current !== c.id && inPlay(c.id) ? h('button', { type: 'button', class: 'btn sm', title: 'Put on the bar', onclick: () => { closeModal(); toStage(c.id); } }, 'On the bar') : null,
+          h('button', { type: 'button', class: 'btn sm danger', onclick: () => { if (deleteDrink(c.id)) paint(); } }, 'Remove')));
     }));
     const hidden = CATALOG.filter((c) => !ACTIVE_SET.has(c.id));
     hiddenBox.replaceChildren(...(hidden.length ? [
-      h('h3', { style: 'margin-top:18px' }, `Đã xoá khỏi danh sách (${hidden.length})`),
+      h('h3', { style: 'margin-top:18px' }, `Removed from the list (${hidden.length})`),
       h('div', { class: 'hidden-list' }, hidden.map((c) => h('span', { class: 'hidden-item' }, thumb(c, 'row-thumb'), c.name,
-        h('button', { type: 'button', class: 'btn sm', onclick: () => { undeleteDrink(c.id); paint(); } }, 'Khôi phục')))),
+        h('button', { type: 'button', class: 'btn sm', onclick: () => { undeleteDrink(c.id); paint(); } }, 'Restore')))),
     ] : []));
   }
   q.addEventListener('input', paint);
-  openModal('Quản lý ly', h('div', {},
+  openModal('Manage drinks', h('div', {},
     h('div', { class: 'row', style: 'margin-bottom:10px' }, q, count),
     h('div', { class: 'table-wrap' }, h('table', { class: 'songs-table' },
-      h('thead', {}, h('tr', {}, ['Ly', 'Dòng', 'Rượu nền', 'Trạng thái', 'IBA', ''].map((x) => h('th', {}, x)))),
+      h('thead', {}, h('tr', {}, ['Drink', 'Category', 'Base spirit', 'Status', 'IBA', ''].map((x) => h('th', {}, x)))),
       tbody)),
     hiddenBox), { wide: true });
   paint();
@@ -1636,7 +1632,7 @@ document.addEventListener('keydown', (e) => {
     const t = LIST.tiers[Number(dm[2]) - 1];
     if (!t || rolling) return;
     if (S.current) place(S.current, t.id);
-    else toast('Rút một ly trước đã', 'warn');
+    else toast('Draw a drink first', 'warn');
     return;
   }
   if (rolling) return;
@@ -1657,7 +1653,7 @@ document.addEventListener('keydown', (e) => {
     default:
   }
 });
-$('.draw-card').addEventListener('click', (e) => {
+$('.left').addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b || !S) return;
   b.blur();
@@ -1706,6 +1702,6 @@ $('#view-toggle').addEventListener('click', (e) => {
   } catch (e) {
     console.error(e);
     document.body.append(h('div', { class: 'toast error', style: 'position:fixed;top:20px;left:50%;transform:translateX(-50%)' },
-      `Không tải được dữ liệu: ${e.message}. Nếu chạy local: bạn đã chạy “node server.js” chưa?`));
+      `Could not load data: ${e.message}. Running locally? Make sure “node server.js” is running.`));
   }
 })();

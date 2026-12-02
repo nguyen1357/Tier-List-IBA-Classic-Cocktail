@@ -14,7 +14,7 @@ export default {
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     if (!env.DB) {
       return new Response(JSON.stringify({
-        error: 'Chưa gắn D1 database. Kiểm tra d1_databases trong wrangler.jsonc (binding = DB) rồi deploy lại.',
+        error: 'No D1 database bound. Check d1_databases in wrangler.jsonc (binding = DB), then deploy again.',
       }), { status: 500, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
     }
     return handleApi(request, d1Store(env.DB), { password: env.APP_PASSWORD || '' });
