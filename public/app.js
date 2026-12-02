@@ -471,7 +471,7 @@ function renderBoard() {
   const wrap = $('#tiers');
   wrap.classList.toggle('full', view === 'full');
   wrap.replaceChildren(...LIST.tiers.map((t, i) => {
-    const zone = h('div', { class: 'tier-cards', dataset: { tier: t.id } }, S.tiers[t.id].map((id) => chip(id)));
+    const zone = h('div', { class: 'tier-cards', dataset: { tier: t.id, hint: i < 9 ? `Xếp vào đây · ${i + 1}` : 'Xếp vào đây' } }, S.tiers[t.id].map((id) => chip(id)));
     return h('section', { class: 'tier', style: `--c:${t.color};--t:${t.text || '#fff'}` },
       h('div', { class: 'tier-label' },
         h('span', { class: 'tier-num' }, i + 1),
@@ -488,20 +488,24 @@ function renderBoard() {
     ...(S.removed.length ? [] : [h('span', {}, 'Kéo vào đây những ly bạn chưa uống bao giờ')]),
   );
 }
+/* Dưới quầy: một dòng gợi ý + “Để sau · Chưa thử”. Trên máy tính xếp hạng bằng cách bấm thẳng vào hàng trên bảng
+   (hoặc phím số, hoặc kéo thả); trên điện thoại bảng nằm xa nên có thêm hàng nút hạng gọn. */
 function renderPicker() {
   const p = $('#picker');
+  document.body.classList.toggle('placing', !!(S.current && !rolling));
   if (!S.current || rolling) { p.hidden = true; p.replaceChildren(); return; }
   p.hidden = false;
+  const n = Math.min(9, LIST.tiers.length);
   p.replaceChildren(
     h('div', { class: 'picker-head' },
-      h('span', { class: 'picker-label' }, 'Xếp vào hạng'),
+      h('span', { class: 'picker-hint' }, `Bấm vào một hạng trên bảng · phím 1–${n}`),
       h('span', { class: 'picker-more' },
         h('button', { type: 'button', class: 'link-btn', dataset: { act: 'skip' }, title: 'Đưa ly này xuống cuối hàng và rút ly khác (Shift + N)' }, 'Để sau'),
-        ' · ',
+        h('span', { 'aria-hidden': 'true' }, ' · '),
         h('button', { type: 'button', class: 'link-btn', dataset: { act: 'remove' }, title: 'Chưa uống ly này bao giờ / bỏ qua (X)' }, 'Chưa thử'))),
     h('div', { class: 'picker-tiers', style: `--n:${LIST.tiers.length}` }, LIST.tiers.map((t, i) =>
-      h('button', { type: 'button', class: 'pick', style: `--c:${t.color};--t:${t.text}`, dataset: { act: 'place', tier: t.id }, title: `${t.sub}${i < 9 ? ` (phím ${i + 1})` : ''}` },
-        h('span', { class: 'pick-key' }, i + 1), h('span', { class: 'pick-name' }, t.name)))));
+      h('button', { type: 'button', class: 'pick', style: `--c:${t.color};--t:${t.text}`, dataset: { act: 'place', tier: t.id }, title: t.sub },
+        h('span', { class: 'pick-name' }, t.name)))));
 }
 function renderStage() {
   const st = $('#stage');
@@ -719,6 +723,15 @@ function togglePopForCurrent() {
   if (pop.classList.contains('open') && popAnchor === b) hidePop(); else showPop(b, b.dataset.pop, { pinned: true });
 }
 
+/* ---------------- bấm vào một hàng trên bảng để xếp ly đang trên quầy ---------------- */
+$('#tiers').addEventListener('click', (e) => {
+  if (!S || !S.current || rolling) return;
+  const row = e.target.closest('.tier');
+  if (!row || e.target.closest('.chip, [data-edit], button, a, .editing')) return;
+  const zone = row.querySelector('.tier-cards');
+  if (zone) place(S.current, zone.dataset.tier);
+});
+
 /* ---------------- drag & drop ---------------- */
 let dragId = null;
 const marker = h('div', { class: 'drop-marker' });
@@ -931,7 +944,7 @@ function openRules() {
   const steps = [
     ['🎲', 'Bấm Rút ly để bartender lắc ra một ly.'],
     ['ⓘ', 'Rê chuột vào ly (không cần bấm) để xem công thức IBA và câu chuyện.'],
-    ['👆', 'Bấm vào một hạng để xếp ly.'],
+    ['👆', 'Bấm vào một hàng trên bảng (hoặc phím số) để xếp ly.'],
   ];
   const tips = [
     'Rê chuột vào bất kỳ ly nào trên bảng cũng hiện khung thông tin đầy đủ. Trên điện thoại, bấm nút ⓘ.',

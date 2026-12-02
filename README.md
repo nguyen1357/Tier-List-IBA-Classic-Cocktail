@@ -73,7 +73,7 @@ hoặc chạy `node scripts/sync-to-cloud.mjs https://<địa-chỉ-web> <matkha
 
 1. Bấm **🎲 Rút ly** (hoặc Space).
 2. Rê chuột vào ly để xem công thức và câu chuyện.
-3. Bấm vào một hạng để xếp ly. Chưa uống ly đó bao giờ thì bấm **Chưa thử** (phím `X`).
+3. Bấm vào một hàng trên bảng (hoặc phím số `1`–`5`, hoặc kéo thả) để xếp ly. Chưa uống ly đó bao giờ thì bấm **Chưa thử** (phím `X`). Trên điện thoại có thêm hàng nút hạng ngay dưới quầy.
 
 - **Ngẫu nhiên (nút 🔀 bật):** rút một ly bất kỳ.
 - **Theo nhóm (nút 🔀 tắt):** rút lần lượt từng nhóm (thứ tự nhóm ngẫu nhiên, trong nhóm theo ABC). Nhóm theo **dòng IBA** hoặc **rượu nền**, đổi trong Quầy bar.
