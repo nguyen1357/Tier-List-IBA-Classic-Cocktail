@@ -525,19 +525,36 @@ function renderStage() {
   }
   const c = drink(S.current);
   st.className = 'stage revealed';
-  const facts = [c.year, c.origin].filter(Boolean).join(' · ');
+  const spec = (label, value, cls) => (value ? h('div', { class: `spec-item ${cls || ''}` }, h('dt', {}, label), h('dd', {}, value)) : null);
+  const short = h('div', { class: 'drink-short', tabindex: '0', 'aria-label': 'Mô tả ngắn' }, h('p', {}, c.short));
   st.replaceChildren(h('div', { class: 'reveal', draggable: 'true', dataset: { id: c.id } },
-    h('div', { class: 'glass-frame' }, h('img', { src: c.image, alt: `Ly ${c.name} (ảnh: IBA)`, draggable: 'false', onerror: (e) => { if (e.target.src !== c.iba.image) e.target.src = c.iba.image; } })),
-    h('div', { class: 'reveal-info' },
-      h('div', { class: 'kicker' }, catBadge(c)),
-      h('div', { class: 'drink-title', title: c.name }, c.name),
-      h('div', { class: 'drink-base' }, spiritDot(c), h('span', {}, `Rượu nền: ${c.base}`)),
-      facts ? h('div', { class: 'drink-meta' }, facts) : null,
-      h('p', { class: 'drink-short' }, c.short),
-      h('div', { class: 'actions' },
-        h('button', { type: 'button', class: 'pill-btn info-btn', id: 'info-btn', dataset: { pop: c.id, popDelay: '60', popClick: '1' }, title: 'Rê chuột vào để xem công thức IBA và câu chuyện (phím I)' }, 'ⓘ Chi tiết & câu chuyện'),
-        h('a', { class: 'pill-btn ghost', href: c.iba.url, target: '_blank', rel: 'noopener', draggable: 'false', title: 'Mở trang IBA (O)' }, 'IBA ↗'),
-        c.iba.video ? h('a', { class: 'pill-btn ghost', href: c.iba.video, target: '_blank', rel: 'noopener', draggable: 'false', title: 'Video hướng dẫn pha của IBA' }, '▶ Video') : null))));
+    h('div', { class: 'reveal-main' },
+      h('div', { class: 'glass-frame' }, h('img', { src: c.image, alt: `Ly ${c.name} (ảnh: IBA)`, draggable: 'false', onerror: (e) => { if (e.target.src !== c.iba.image) e.target.src = c.iba.image; } })),
+      h('div', { class: 'reveal-info' },
+        h('div', { class: 'reveal-head' },
+          catBadge(c),
+          h('div', { class: 'drink-title', title: c.name }, c.name)),
+        h('div', { class: 'deco-rule', 'aria-hidden': 'true' }, h('i')),
+        h('dl', { class: 'spec' },
+          spec('Rượu nền', [spiritDot(c), h('span', {}, c.base)], 'spirit'),
+          spec('Ra đời', c.year),
+          spec('Xuất xứ', c.origin)),
+        short)),
+    h('div', { class: 'reveal-actions' },
+      h('button', { type: 'button', class: 'pill-btn info-btn', id: 'info-btn', dataset: { pop: c.id, popDelay: '60', popClick: '1' }, title: 'Rê chuột vào để xem công thức IBA và câu chuyện (phím I)' }, 'ⓘ Chi tiết & câu chuyện'),
+      h('a', { class: 'pill-btn ghost', href: c.iba.url, target: '_blank', rel: 'noopener', draggable: 'false', title: 'Mở trang IBA (O)' }, 'IBA ↗'),
+      c.iba.video ? h('a', { class: 'pill-btn ghost', href: c.iba.video, target: '_blank', rel: 'noopener', draggable: 'false', title: 'Video hướng dẫn pha của IBA' }, '▶ Video') : null)));
+  watchScrollFade(short);
+}
+/** Mô tả dài hơn chỗ trống thì cho cuộn và làm mờ mép dưới; cuộn tới cuối thì bỏ mờ */
+function watchScrollFade(el) {
+  const update = () => {
+    el.classList.toggle('more', el.scrollHeight > el.clientHeight + 2);
+    el.classList.toggle('end', el.scrollTop + el.clientHeight >= el.scrollHeight - 2);
+  };
+  el.addEventListener('scroll', update, { passive: true });
+  if (window.ResizeObserver) new ResizeObserver(update).observe(el);
+  requestAnimationFrame(update);
 }
 
 /* ======================================================================

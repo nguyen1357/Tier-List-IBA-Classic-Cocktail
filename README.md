@@ -95,12 +95,13 @@ Phím tắt: `Space` rút ly / mở thông tin · `N` rút ly (`Shift+N` để s
 | `name`, `category`, `iba.ingredients`, `iba.method`, `iba.garnish`, `iba.note`, `iba.views`, `iba.video`, ảnh | Lấy từ iba-world.com (tháng 12/2026) |
 | `base` (rượu nền), `spirit` (nhóm rượu để lọc), `year`, `origin`, `creator`, `taste`, `short`, `story` | Viết thêm bằng tiếng Việt |
 
-Ảnh nằm ở `public/img/cocktails/` (thu nhỏ còn 480px để tải nhanh). Nếu ảnh trong repo lỗi, web tự dùng ảnh gốc trên IBA.
+Ảnh nằm ở `public/img/cocktails/`, đã được cắt về cùng khung 4:5 (480×600): bỏ bớt khoảng đen phía trên, ly rượu nằm giữa khung và chiếm khoảng 3/4 chiều cao. Việc cắt do `scripts/crop-images.py` tự tìm vị trí ly trong ảnh gốc của IBA (cần Pillow + numpy). Nếu ảnh trong repo lỗi, web tự dùng ảnh gốc trên IBA.
 Với những ly mà các nguồn lịch sử còn tranh cãi (Margarita, Bloody Mary, Illegal…), câu chuyện ghi rõ các thuyết khác nhau thay vì chọn một.
 
 - **Sửa mô tả, câu chuyện:** sửa `data/cocktails.json`, rồi chạy `npm run build` (hoặc khởi động lại `node server.js`, server tự build).
 - **Cập nhật theo IBA:** `npm run fetch-iba` tải lại công thức, lượt xem, video từ iba-world.com mà không đụng phần tiếng Việt.
   Thêm `-- --images` để tải ảnh cho ly mới. Nếu IBA thêm ly mới, script sẽ báo để bạn điền phần tiếng Việt.
+  Ảnh mới tải về là ảnh gốc 2:3; muốn cùng khung với các ảnh khác thì cắt lại: đặt ảnh gốc vào một thư mục riêng rồi chạy `python3 scripts/crop-images.py <thư-mục-đó>`.
 
 Ảnh, công thức và video thuộc về [International Bartenders Association](https://iba-world.com).
 
