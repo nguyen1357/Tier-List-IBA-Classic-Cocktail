@@ -37,27 +37,37 @@ Mở **http://localhost:5174**. Không cần `npm install` (cần Node.js 18+). 
 
 Khi chạy local, mỗi lần xếp lưu ở `data/sessions/<id>.json` (kèm bản `.md` dễ đọc) và nhật ký ở `data/logs/<id>.jsonl`. Các file này không được đưa lên Git.
 
-## Deploy lên Cloudflare Pages (không cần tên miền)
+## Deploy lên Cloudflare (không cần tên miền)
 
-Giống bản Tier List Nhạc, chỉ khác là repo này **không có `wrangler.toml`**, nên database được gắn trong giao diện Cloudflare:
+Repo chạy được theo cả hai kiểu project của Cloudflare. Cloudflare hiện mặc định tạo **Worker**, nên dùng cách A.
 
-1. Đăng nhập [dash.cloudflare.com](https://dash.cloudflare.com).
-2. **Tạo database:** **Storage & Databases → D1 SQL Database → Create**, đặt tên ví dụ `tierlist-cocktail`. Không cần tạo bảng, web tự tạo ở lần chạy đầu.
-3. **Tạo project:** **Workers & Pages → Create → Pages → Connect to Git**, chọn repo này, rồi điền:
-   - Framework preset: `None`
+### A. Cloudflare Workers (`npx wrangler deploy`)
+
+Cấu hình nằm sẵn trong `wrangler.jsonc` (web tĩnh `public/`, API `worker.js`, database D1 biến `DB`).
+
+1. **Workers & Pages → Create → Import a repository**, chọn repo này, rồi điền:
+   - Project name: `tier-list-iba-classic-cocktail` (phải trùng `"name"` trong `wrangler.jsonc`; đặt tên khác thì sửa cả file đó)
    - Build command: `npm run build`
-   - Build output directory: `public`
-
-   Bấm **Save and Deploy**.
-4. **Gắn database:** vào project → **Settings → Bindings → Add → D1 database**, Variable name là `DB`, chọn database vừa tạo.
-5. **Đặt mật khẩu (nên làm):** **Settings → Variables and Secrets → Add**, kiểu *Secret*, tên `APP_PASSWORD`.
+   - Deploy command: `npx wrangler deploy`
+   - Root directory: **để trống** (gốc repo). Đây không phải ô chọn nhánh.
+2. Nhánh deploy chọn ở **Settings → Build → Branch control** (hiện là `claude/busy-pascal-24t5au`).
+3. **Database:** không cần tạo tay. Lần deploy đầu, wrangler tự tạo D1 tên `tierlist-cocktail` (nếu đã có database trùng tên thì dùng lại) và tự gắn vào biến `DB`. Web tự tạo bảng ở lần chạy đầu.
+4. **Đặt mật khẩu (nên làm):** **Settings → Variables and Secrets → Add**, kiểu *Secret*, tên `APP_PASSWORD`.
    Nếu không đặt, ai có link cũng xem và sửa được tier list của bạn.
-6. Vào **Deployments → Retry deployment** (hoặc push một commit mới) để bước 4 và 5 có hiệu lực.
 
-Xong. Web chạy ở `https://<ten-project>.pages.dev`, và mỗi lần push lên nhánh chính Cloudflare tự deploy lại.
+Xong. Web chạy ở `https://tier-list-iba-classic-cocktail.<tên-tài-khoản>.workers.dev`, và mỗi lần push lên nhánh đã chọn Cloudflare tự deploy lại.
+
+### B. Cloudflare Pages
+
+1. **Storage & Databases → D1 SQL Database → Create**, đặt tên `tierlist-cocktail`.
+2. **Workers & Pages → Create → Pages → Connect to Git**, chọn repo này: Framework preset `None`, Build command `npm run build`, Build output directory `public`.
+3. Vào project → **Settings → Bindings → Add → D1 database**, Variable name `DB`, chọn database vừa tạo.
+4. Đặt secret `APP_PASSWORD` như trên, rồi **Deployments → Retry deployment**.
+
+Web chạy ở `https://<ten-project>.pages.dev`. Kiểu Pages dùng `functions/api/[[path]].js` thay cho `worker.js`.
 
 **Chuyển các lần xếp trên máy lên cloud:** mở web online → Menu → **📥 Khôi phục từ file**, chọn các file trong `data/sessions/`,
-hoặc chạy `node scripts/sync-to-cloud.mjs https://<ten-project>.pages.dev <matkhau>` (thêm `--list` để đẩy cả tiêu đề, các hạng đã sửa).
+hoặc chạy `node scripts/sync-to-cloud.mjs https://<địa-chỉ-web> <matkhau>` (thêm `--list` để đẩy cả tiêu đề, các hạng đã sửa).
 
 ## Cách chơi
 
@@ -104,7 +114,8 @@ lib/api.js             API /api/* (chuẩn Request/Response, dùng chung Node & 
 lib/store-fs.js        lưu vào thư mục data/ (chạy local)
 lib/store-d1.js        lưu vào Cloudflare D1 (tự tạo bảng)
 lib/seed-data.js       tiêu đề, các hạng + tên ly đóng gói sẵn (tự sinh, đừng sửa tay)
-functions/api/         Cloudflare Pages Function
+worker.js              Cloudflare Worker (API + file tĩnh), cấu hình trong wrangler.jsonc
+functions/api/         Cloudflare Pages Function (khi deploy kiểu Pages)
 server.js              server Node cho chạy local
 scripts/               build-seed (đóng gói), fetch-iba (cập nhật từ IBA), sync-to-cloud
 data/cocktails.json    dữ liệu gốc 102 ly
