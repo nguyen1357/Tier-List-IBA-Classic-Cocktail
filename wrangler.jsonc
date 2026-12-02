@@ -1,6 +1,7 @@
 // Cấu hình Cloudflare Worker: web tĩnh trong public/ + API + database D1 (biến DB).
 // "name" phải trùng tên Worker trên Cloudflare (Workers & Pages → tên project).
-// D1 không cần database_id: lần deploy đầu wrangler tự tạo (hoặc dùng lại) database tên "tierlist-cocktail".
+// D1: database "tierlist-iba-cocktail" đã tạo trên Cloudflare. Deploy vào tài khoản khác thì sửa database_id
+// (hoặc xoá dòng database_id để wrangler tự tạo database mới ở lần deploy đầu).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "tier-list-iba-classic-cocktail",
@@ -11,7 +12,7 @@
     "binding": "ASSETS"
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "tierlist-cocktail" }
+    { "binding": "DB", "database_name": "tierlist-iba-cocktail", "database_id": "03f73da3-c377-4d12-b6d6-d52316a03074" }
   ],
   "observability": { "enabled": true }
 }

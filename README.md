@@ -50,8 +50,8 @@ Cấu hình nằm sẵn trong `wrangler.jsonc` (web tĩnh `public/`, API `worker
    - Build command: `npm run build`
    - Deploy command: `npx wrangler deploy`
    - Root directory: **để trống** (gốc repo). Đây không phải ô chọn nhánh.
-2. Nhánh deploy chọn ở **Settings → Build → Branch control** (hiện là `claude/busy-pascal-24t5au`).
-3. **Database:** không cần tạo tay. Lần deploy đầu, wrangler tự tạo D1 tên `tierlist-cocktail` (nếu đã có database trùng tên thì dùng lại) và tự gắn vào biến `DB`. Web tự tạo bảng ở lần chạy đầu.
+2. Nhánh deploy chọn ở **Settings → Build → Branch control** (chọn `main`).
+3. **Database:** đã khai báo trong `wrangler.jsonc` (biến `DB` → D1 `tierlist-iba-cocktail`). Deploy vào tài khoản khác thì sửa `database_id` cho khớp, hoặc xoá dòng `database_id` để wrangler tự tạo database mới ở lần deploy đầu. Web tự tạo bảng ở lần chạy đầu.
 4. **Đặt mật khẩu (nên làm):** **Settings → Variables and Secrets → Add**, kiểu *Secret*, tên `APP_PASSWORD`.
    Nếu không đặt, ai có link cũng xem và sửa được tier list của bạn.
 
@@ -59,7 +59,7 @@ Xong. Web chạy ở `https://tier-list-iba-classic-cocktail.<tên-tài-khoản>
 
 ### B. Cloudflare Pages
 
-1. **Storage & Databases → D1 SQL Database → Create**, đặt tên `tierlist-cocktail`.
+1. **Storage & Databases → D1 SQL Database → Create**, đặt tên `tierlist-iba-cocktail`.
 2. **Workers & Pages → Create → Pages → Connect to Git**, chọn repo này: Framework preset `None`, Build command `npm run build`, Build output directory `public`.
 3. Vào project → **Settings → Bindings → Add → D1 database**, Variable name `DB`, chọn database vừa tạo.
 4. Đặt secret `APP_PASSWORD` như trên, rồi **Deployments → Retry deployment**.
